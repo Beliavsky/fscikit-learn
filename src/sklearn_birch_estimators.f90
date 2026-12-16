@@ -61,17 +61,6 @@ contains
  end function
  recursive subroutine native_reset(model)
   class(*),intent(inout)::model
-  select type(model)
-  type is(affinity_propagation)
-   block
-    type(affinity_propagation)::fresh
-    fresh%damping=model%damping;fresh%preference=model%preference;fresh%max_iter=model%max_iter
-    fresh%convergence_iter=model%convergence_iter;fresh%random_state=model%random_state;fresh%affinity=model%affinity
-    if(allocated(model%preference_values))fresh%preference_values=model%preference_values
-    model=fresh
-   end block
-  class default
-   call reset_search_clone(model)
-  end select
+  call reset_search_clone(model)
  end subroutine
 end module

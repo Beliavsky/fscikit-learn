@@ -26960,3 +26960,24 @@ constructor. Seed coordinates must already be in the estimator's input space;
 preprocessing does not automatically transform constructor seeds. Root CSR fit
 remains unsupported, matching sklearn 1.6.1. Execution is serial; n_jobs is not
 a constructor/search parameter in the native implementation.
+
+### AffinityPropagation composed workflows (2026-12-16)
+
+AffinityPropagation now supports final dense/CSR Pipeline fit, fit_predict and
+prediction, nested pipelines, FrozenEstimator prediction, constructor cloning,
+and typed custom-scored GridSearchCV/RandomizedSearchCV (2026-12-16). Typed
+parameters cover damping, max_iter, convergence_iter, affinity, integer
+random_state and preference (None, scalar, vector or matrix). Matrix preferences
+flatten in NumPy C order; shorter arrays cycle when setting the similarity
+diagonal, matching sklearn 1.6.1. Constructor clones own preferences and clear
+learned affinity matrices, exemplars, dense/CSR centers, labels and counters;
+BIRCH global estimators use the same reset.
+
+Precomputed affinities carry the pairwise tag for square cross-validation
+slicing and require dense input. Fresh precomputed fits reject query prediction;
+the existing sklearn stale-center refit behavior remains covered separately.
+No default unsupervised score, transform or probability interface is added.
+Searches require an explicit scorer. The native integer random_state field
+supports nonnegative signed 32-bit seeds; existing direct fit random_state_stream
+support remains. Python copy/verbose constructor parameters and global RNG None
+behavior remain unimplemented; native input arrays remain intent-in.

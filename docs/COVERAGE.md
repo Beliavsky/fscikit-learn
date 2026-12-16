@@ -8,6 +8,33 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+AffinityPropagation now supports final dense/CSR Pipeline fit, fit_predict and
+prediction, nested pipelines, FrozenEstimator prediction, constructor cloning,
+and typed custom-scored GridSearchCV/RandomizedSearchCV (2026-12-16). Typed
+parameters cover damping, max_iter, convergence_iter, affinity, integer
+random_state and preference (None, scalar, vector or matrix). Matrix preferences
+flatten in NumPy C order; shorter arrays cycle when setting the similarity
+diagonal, matching sklearn 1.6.1. Constructor clones own preferences and clear
+learned affinity matrices, exemplars, dense/CSR centers, labels and counters;
+BIRCH global estimators use the same reset.
+
+Precomputed affinities carry the pairwise tag for square cross-validation
+slicing and require dense input. Fresh precomputed fits reject query prediction;
+the existing sklearn stale-center refit behavior remains covered separately.
+No default unsupervised score, transform or probability interface is added.
+Searches require an explicit scorer. The native integer random_state field
+supports nonnegative signed 32-bit seeds; existing direct fit random_state_stream
+support remains. Python copy/verbose constructor parameters and global RNG None
+behavior remain unimplemented; native input arrays remain intent-in.
+
+Validation: eight bounds/FPE-checked native suites and six matching Source
+rejection checks passed. The new sklearn 1.6.1 comparison passed 104 composed
+configurations / 832 output groups. Retained comparisons passed 960 AP RNG/state
+cases, 570 CSR fixtures / 5,460 groups, 480 BIRCH global configurations and 128
+graph-search configurations. A 128 x 1,000,000 CSR memory check remained below
+128 MiB. Evidence: validation/results/affinity_composition/report.json. The
+owned temporary consumer was removed after input and executable hash checks.
+
 MeanShift now stores owned constructor seeds and supports final dense Pipeline,
 FrozenEstimator prediction and typed bare/nested parameter searches (2026-12-16).
 Stored seeds override bin seeding, while the existing native per-fit seed argument

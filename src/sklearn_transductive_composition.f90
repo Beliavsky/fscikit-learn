@@ -1,7 +1,7 @@
 ! Internal fit/fit_predict bridges for transductive sklearn clusterers (MIT).
 ! Pipeline contracts follow sklearn 1.6.1 pipeline.py; BSD notices retained.
 module sklearn_transductive_composition
- use sklearn_cluster,only:dbscan,optics,hdbscan,agglomerative_clustering,feature_agglomeration,spectral_clustering,mean_shift
+ use sklearn_cluster,only:dbscan,optics,hdbscan,agglomerative_clustering,feature_agglomeration,spectral_clustering,mean_shift,affinity_propagation
  use sklearn_common,only:dp,require
  use sklearn_feature_storage,only:composition_matrix
  implicit none
@@ -13,6 +13,7 @@ contains
   class(*),intent(in)::model
   ok=.false.
   select type(model)
+  type is(affinity_propagation);ok=.true.
   type is(mean_shift);ok=.true.
   type is(dbscan);ok=.true.
   type is(optics);ok=.true.
@@ -25,6 +26,7 @@ contains
   class(*),intent(in)::model
   ok=.false.
   select type(model)
+  type is(affinity_propagation);ok=allocated(model%labels_)
   type is(mean_shift);ok=allocated(model%labels_)
   type is(dbscan);ok=allocated(model%labels_)
   type is(optics);ok=allocated(model%labels_)
@@ -37,6 +39,7 @@ contains
   class(*),intent(in)::model
   n=0
   select type(model)
+  type is(affinity_propagation);n=model%n_features_in_
   type is(mean_shift);n=model%n_features_in_
   type is(dbscan);n=model%n_features_in_
   type is(optics);n=model%n_features_in_
@@ -50,6 +53,14 @@ contains
   logical,intent(out)::handled
   handled=.true.
   select type(model)
+  type is(affinity_propagation)
+   block
+    type(affinity_propagation)::fresh
+    fresh%damping=model%damping;fresh%preference=model%preference;fresh%max_iter=model%max_iter
+    fresh%convergence_iter=model%convergence_iter;fresh%random_state=model%random_state;fresh%affinity=model%affinity
+    if(allocated(model%preference_values))fresh%preference_values=model%preference_values
+    model=fresh
+   end block
   type is(mean_shift)
    block
     type(mean_shift)::fresh
@@ -162,6 +173,21 @@ contains
   real(dp),optional,intent(in)::sample_weight(:)
   integer,allocatable,optional,intent(out)::training_labels(:)
   select type(model)
+  type is(affinity_propagation)
+   call require(.not.present(sample_weight),'AffinityPropagation fit does not accept sample_weight')
+   if(allocated(x%dense))then
+    if(present(training_labels))then
+     training_labels=model%fit_predict(x%dense)
+    else
+     call model%fit(x%dense)
+    end if
+   else
+    if(present(training_labels))then
+     training_labels=model%fit_predict(x%sparse)
+    else
+     call model%fit(x%sparse)
+    end if
+   end if
   type is(mean_shift)
    call require(.not.present(sample_weight),'MeanShift fit does not accept sample_weight')
    call require(allocated(x%dense),'MeanShift requires dense feature input')

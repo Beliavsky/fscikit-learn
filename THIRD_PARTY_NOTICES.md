@@ -6048,3 +6048,8 @@ fit/reset adapters are original MIT contributions.
 MeanShift stored seeds, constructor/search parameters and pipeline prediction
 follow sklearn 1.6.1 cluster/_mean_shift.py, base/pipeline and model_selection
 contracts (retained sklearn BSD notice). Native adapters are MIT contributions.
+
+AffinityPropagation typed preferences, final pipelines and prediction/search
+bridges follow sklearn 1.6.1 cluster/_affinity_propagation.py, pipeline.py,
+base and model_selection contracts (retained sklearn BSD notice). Native
+constructor, sparse storage and component-response adapters are MIT work.

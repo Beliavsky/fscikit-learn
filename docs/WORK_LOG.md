@@ -28496,3 +28496,24 @@ Validated with validation/build_mean_shift_constructor.py and
 validation/check_mean_shift_constructor.py. The NaN test uses a scalar temporary
 before param() to avoid a gfortran internal error on the nested intrinsic call.
 Removed 464 owned files / 521781425 logical bytes.
+
+## 2026-12-16: AffinityPropagation composed workflows
+
+Added dense/CSR final Pipeline fit/fit_predict/predict and nested prediction,
+FrozenEstimator prediction, constructor-only cloning, precomputed pairwise tags,
+and typed custom-scored GridSearchCV/RandomizedSearchCV support. Added typed
+preference None/scalar/vector/matrix parameters with C-order flattening and
+owned copies; damping, iteration controls, affinity and integer random_state.
+BIRCH global AP resets now use the shared constructor reset path. Retained MIT
+adapters and sklearn BSD attribution. Documented missing Python copy/verbose,
+global RNG None behavior and integer seed limits. No new algorithm counted.
+
+Validation: eight bounds/FPE-checked native suites and six matching Source
+rejection checks passed. The new sklearn 1.6.1 comparison passed 104 composed
+configurations / 832 output groups. Retained comparisons passed 960 AP RNG/state
+cases, 570 CSR fixtures / 5,460 groups, 480 BIRCH global configurations and 128
+graph-search configurations. A 128 x 1,000,000 CSR memory check remained below
+128 MiB. Evidence: validation/results/affinity_composition/report.json. The
+owned temporary consumer was removed after input and executable hash checks.
+
+Cleanup: 472 files / 494221555 logical bytes removed from the verified owned build.
