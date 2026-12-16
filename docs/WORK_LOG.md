@@ -28770,3 +28770,46 @@ objects, sparse NCA and generic composition/search stream propagation remain
 gaps. No new estimator added. Removed only verified owned Temp child
 fsklearn-nca-random-state-7dathgg_ after checking every entry for reparse points:
 516 files / 302,194,174 logical bytes reclaimed. User scratch files untouched.
+
+## 2026-12-16 - TruncatedSVD borrowed RandomState streams
+
+Added optional legacy_random_state arguments to dense/CSR/CSC TruncatedSVD fit
+and fit_transform. Randomized SVD and ARPACK advance the caller stream across
+repeated fits, retaining Gaussian cache and subsequent draws. Supplying a stream
+overrides the integer constructor seed for that call; omitted arguments retain
+per-fit integer seeding. Existing native dense algorithm=full remains an
+identified extension and consumes no draws. Raw sparse statistics and ownership
+behavior remain unchanged. Global None and generic composition/search borrowed
+streams remain unsupported. This adds no new estimator or algorithm.
+
+Fresh fpm consumer built with bounds and FPE checks; 11 native suites PASS.
+Against sklearn 1.6.1 / SciPy 1.15.3 / NumPy 2.2.6: 390 configurations / 1,170
+fits / 15,210 groups, no numerical differences. Covered both sklearn algorithms,
+positive/zero ARPACK tolerance, dense/CSR/CSC, raw duplicate/unsorted entries,
+explicit zeros and inactive finite CSC padding, repeated fits and fit_transform,
+uint32 maximum seed, Gaussian caches, integer fallback, mixed query storage,
+inverse transforms and requested ranks above sample rank. Metadata and normal,
+uniform and raw-uint32 tails matched exactly. Maximum response error 6.20e-14.
+
+Of the new configurations, 384 / 1,152 fits use accepted sklearn public options.
+The remaining 6 QR configurations / 18 fits explicitly bypass sklearn 1.6.1's
+existing OR-vs-QR constraint typo to check its numerical implementation; those
+are not counted as matching public parameter acceptance. The first fixture run
+revealed mixed CSC pointer/index dtypes after manual padding. Corrected only the
+fixture to preserve matching dtypes and reran using the same checked binaries.
+
+Retained: 680 randomized/full fixtures / 8,160 groups, 218 duplicate-storage
+cases and 19 rejection checks PASS. ARPACK: 259 cases with two pre-existing
+undefined constant-data variance-ratio certificates retained explicitly. Raw
+statistics: all 626 cases PASS (maximum error 3.54e-13). PCA: 286 stream
+configurations / 858 fits PASS. Production/helper/binary hashes verified. PCA,
+NCA, randomized-SVD core, sparse moments and CSC modules match baseline 191c8144.
+Evidence: validation/results/truncated_random_state/report.json.
+
+API, coverage and upstream attribution notes updated; MIT license retained.
+Documentation history preserved bytewise. Removed only verified owned Temp child
+fsklearn-truncated-random-state-fzlviet0 after checking every descendant for
+reparse points: 495 files / 311,922,887 logical bytes. Also removed the successful
+verifier's 2,504 owned loose case files / 16,476,161 bytes, retaining compact
+reports and an aggregate hash. Total reclaimed: 328,399,048 bytes. User scratch
+files untouched.

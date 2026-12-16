@@ -110,19 +110,21 @@ contains
   end function
   ! CSC inputs retain ownership and use the established sparse numerical path.
   ! Conversion uses only active compressed entries and never forms dense X.
-  subroutine svd_fit_csc(self,x)
+  subroutine svd_fit_csc(self,x,random_state)
     class(truncated_svd),intent(inout)::self
     type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix)::rows
-    rows=decomposition_csc_rows(x);call svd_fit_sparse(self,rows)
+    rows=decomposition_csc_rows(x);call svd_fit_sparse(self,rows,random_state)
     call svd_csc_ratio(self,x)
   end subroutine
-  function svd_fit_transform_csc(self,x)result(z)
+  function svd_fit_transform_csc(self,x,random_state)result(z)
     class(truncated_svd),intent(inout)::self
     type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix)::rows
     real(dp),allocatable::z(:,:)
-    rows=decomposition_csc_rows(x);z=svd_fit_transform_sparse(self,rows)
+    rows=decomposition_csc_rows(x);z=svd_fit_transform_sparse(self,rows,random_state)
     call svd_csc_ratio(self,x)
   end function
   function svd_transform_csc(self,x)result(z)
@@ -253,14 +255,14 @@ contains
       w=nmf_factor_transform_sparse(model,prepared,n_iter);h=model%components_
     end if
   end subroutine
-  subroutine svd_controls(self,n,p,sparse)
+  subroutine svd_controls(self,n,p,sparse,borrowed)
     class(truncated_svd), intent(in) :: self
     integer, intent(in) :: n,p
-    logical, intent(in) :: sparse
+    logical, intent(in) :: sparse,borrowed
     call require(any(self%algorithm==[character(16)::'full','randomized','arpack']),'unsupported SVD algorithm')
     call require(self%n_iter>=0,'SVD n_iter must be nonnegative')
     call require(self%n_oversamples>0,'SVD n_oversamples must be positive')
-    call require(self%random_state>=0,'SVD random_state must be nonnegative')
+    if(.not.borrowed)call require(self%random_state>=0,'SVD random_state must be nonnegative')
     call require(any(self%power_iteration_normalizer==[character(8)::'auto','none','LU','QR']), &
       'unsupported SVD power_iteration_normalizer')
     call require(ieee_is_finite(self%tol),'SVD tol must be finite')
@@ -280,11 +282,12 @@ contains
       call require(self%n_components<=huge(1)-self%n_oversamples,'SVD sampling dimension exceeds integer capacity')
     end if
   end subroutine
-  subroutine svd_arpack_core(self,x,sparse_x,fit_transformed)
+  subroutine svd_arpack_core(self,x,sparse_x,fit_transformed,random_state)
     class(truncated_svd),intent(inout)::self
     real(dp),optional,intent(in)::x(:,:)
     type(csr_matrix),optional,intent(in)::sparse_x
     real(dp),allocatable,optional,intent(out)::fit_transformed(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),allocatable::u(:,:),s(:),vt(:,:),z(:,:),means(:),variance(:)
     real(dp)::total
     integer::n,p,k,j,info
@@ -296,12 +299,12 @@ contains
       call sparse_x%validate();n=sparse_x%n_rows;p=sparse_x%n_cols
       call require(n>0.and.p>0,'SVD CSR shape must be nonempty')
       call require(all(ieee_is_finite(sparse_x%data)),'SVD CSR data must be finite')
-      call svd_controls(self,n,p,.true.)
+      call svd_controls(self,n,p,.true.,present(random_state))
     else
-      call check_x(x);n=size(x,1);p=size(x,2);call svd_controls(self,n,p,.false.)
+      call check_x(x);n=size(x,1);p=size(x,2);call svd_controls(self,n,p,.false.,present(random_state))
     end if
     k=self%n_components
-    call arpack_svd_factors(n,p,k,self%random_state,self%tol,forward,backward,u,s,vt,info)
+    call arpack_svd_factors(n,p,k,self%random_state,self%tol,forward,backward,u,s,vt,info,random_state)
     write(message,'(A,I0)')'TruncatedSVD ARPACK iteration/extraction failed with info=',info
     call require(info==0,trim(message))
     self%components_=vt;self%singular_values_=s;self%n_components_=k;self%n_features_in_=p
@@ -391,25 +394,31 @@ contains
       end do
     end if
   end subroutine
-  subroutine svd_fit(self,x)
+  subroutine svd_fit(self,x,random_state)
     class(truncated_svd), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: u(:,:),values(:),vectors(:,:),vt(:,:),z(:,:)
     real(dp) :: total
     type(legacy_random_state) :: rng
     integer :: k,j,n,p
     if(self%algorithm=='arpack')then
-      call svd_arpack_core(self,x=x);return
+      call svd_arpack_core(self,x=x,random_state=random_state);return
     end if
-    call check_x(x);n=size(x,1);p=size(x,2);k=self%n_components;call svd_controls(self,n,p,.false.)
+    call check_x(x);n=size(x,1);p=size(x,2);k=self%n_components;call svd_controls(self,n,p,.false.,present(random_state))
     if(self%algorithm=='full') then
       allocate(u(n,p),values(p),vectors(p,p));call dense_svd(x,values,u,vectors)
       self%components_=transpose(vectors(:,:k));self%singular_values_=values(:k)
       self%n_components_=k;self%n_features_in_=p
     else
-      call rng%seed(self%random_state)
+      if(present(random_state))then
+        rng=random_state
+      else
+        call rng%seed(self%random_state)
+      end if
       call randomized_svd(x,k,rng,values,u,vt,n_iter=self%n_iter,n_oversamples=self%n_oversamples, &
         power_iteration_normalizer=self%power_iteration_normalizer,flip_sign=.false.)
+      if(present(random_state))random_state=rng
       call svd_orient(self,u,vt);self%singular_values_=values
     end if
     z=matmul(x,transpose(self%components_));total=0
@@ -418,19 +427,26 @@ contains
     end do
     call svd_statistics(self,z,total)
   end subroutine
-  subroutine svd_fit_sparse(self,x)
+  subroutine svd_fit_sparse(self,x,random_state)
     class(truncated_svd), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: u(:,:),s(:),vt(:,:),z(:,:)
     type(legacy_random_state) :: rng
     if(self%algorithm=='arpack')then
-      call svd_arpack_core(self,sparse_x=x);return
+      call svd_arpack_core(self,sparse_x=x,random_state=random_state);return
     end if
     call x%validate();call require(x%n_rows>0.and.x%n_cols>0,'SVD CSR shape must be nonempty')
     call require(all(ieee_is_finite(x%data)),'SVD CSR data must be finite')
-    call svd_controls(self,x%n_rows,x%n_cols,.true.);call rng%seed(self%random_state)
+    call svd_controls(self,x%n_rows,x%n_cols,.true.,present(random_state))
+    if(present(random_state))then
+      rng=random_state
+    else
+      call rng%seed(self%random_state)
+    end if
     call randomized_svd(x,self%n_components,rng,s,u,vt,n_iter=self%n_iter,n_oversamples=self%n_oversamples, &
       power_iteration_normalizer=self%power_iteration_normalizer,flip_sign=.false.)
+    if(present(random_state))random_state=rng
     call svd_orient(self,u,vt);self%singular_values_=s;z=x%matmul(transpose(self%components_))
     call svd_statistics(self,z,svd_sparse_variance(x))
   end subroutine
@@ -450,14 +466,15 @@ contains
     call require(x%n_cols==size(self%components_,2),'SVD CSR feature count mismatch')
     z=x%matmul(transpose(self%components_))
   end function
-  function svd_fit_transform_sparse(self,x) result(z)
+  function svd_fit_transform_sparse(self,x,random_state) result(z)
     class(truncated_svd), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: z(:,:)
     if(self%algorithm=='arpack')then
-      call svd_arpack_core(self,sparse_x=x,fit_transformed=z);return
+      call svd_arpack_core(self,sparse_x=x,random_state=random_state,fit_transformed=z);return
     end if
-    call self%fit(x);z=self%transform(x)
+    call self%fit(x,random_state=random_state);z=self%transform(x)
   end function
   function svd_transform(self,x) result(z)
     class(truncated_svd), intent(in) :: self
@@ -473,14 +490,15 @@ contains
     call require(allocated(self%components_),'truncated_svd is not fitted')
     call check_xy(transpose(z),size(self%components_,1)); x=matmul(z,self%components_)
   end function
-  function svd_fit_transform(self,x) result(z)
+  function svd_fit_transform(self,x,random_state) result(z)
     class(truncated_svd), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: z(:,:)
     if(self%algorithm=='arpack')then
-      call svd_arpack_core(self,x=x,fit_transformed=z);return
+      call svd_arpack_core(self,x=x,random_state=random_state,fit_transformed=z);return
     end if
-    call self%fit(x); z=self%transform(x)
+    call self%fit(x,random_state=random_state); z=self%transform(x)
   end function
   function nmf_fit_transform(self,x,w0,h0) result(w)
     class(nmf), intent(inout) :: self

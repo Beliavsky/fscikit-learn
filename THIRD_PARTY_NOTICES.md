@@ -6137,3 +6137,8 @@ PCA dispatch follow sklearn 1.6.1 neighbors/_nca.py and decomposition/_pca.py.
 The independent PCA module preserves the prior attributed numerical routines.
 Native module organization and optional stream adapters are MIT contributions;
 existing sklearn, SciPy, NumPy RNG and L-BFGS-B notices remain applicable.
+
+TruncatedSVD borrowed RandomState method adapters follow sklearn 1.6.1
+decomposition/_truncated_svd.py, randomized_svd and _init_arpack_v0.
+Native optional stream arguments are MIT contributions. Existing sklearn BSD,
+SciPy SVD/ARPACK and NumPy RNG notices apply; native full SVD remains an extension.

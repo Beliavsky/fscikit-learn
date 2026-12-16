@@ -27263,3 +27263,23 @@ The existing NCA LDA initializer can choose opposite SVD row signs relative to
 sklearn. Comparisons identify those sign adaptations explicitly. Longer NCA
 optimization runs can follow different floating-point line-search paths; the
 retained audit distinguishes direct fits from source-certified native traces.
+
+### TruncatedSVD borrowed random streams (2026-12-16)
+
+`call model%fit(x, random_state=rng)` and
+`z = model%fit_transform(x, random_state=rng)` accept an initialized
+`legacy_random_state` for dense arrays, CSR and CSC. The optional inout stream
+overrides the constructor integer seed for that call. Randomized SVD consumes
+Gaussian draws; ARPACK consumes its initial-vector uniform draws. Consecutive
+fits share the stream and retain cached Gaussian state. Omitting the argument
+retains integer-seeded repeatability. All solver controls, raw sparse statistics,
+input-ownership behavior and existing degenerate-ratio qualifications apply.
+The native dense algorithm=full extension consumes no random draws. It is not
+a sklearn TruncatedSVD algorithm. Method arguments are a native adaptation of
+sklearn RandomState constructor objects; global None and borrowed streams
+through generic composition/search are not implemented.
+
+As in the existing TruncatedSVD audit, sklearn 1.6.1 rejects QR because its
+public parameter constraint contains an OR typo. QR numerical comparisons
+explicitly bypass that source validation and are recorded separately; they
+do not establish matching sklearn public-parameter acceptance.
