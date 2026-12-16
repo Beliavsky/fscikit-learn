@@ -26,7 +26,8 @@ module sklearn_pairwise_distances
   end function
  end interface
  interface
-  function c_pow(x,y)bind(C,name='pow')result(value)
+  ! Reuse the existing SciPy-wheel scalar power adapter; other targets use libm.
+  function c_pow(x,y)bind(C,name='fsklearn_robust_pow')result(value)
    import c_double
    real(c_double),value::x,y
    real(c_double)::value

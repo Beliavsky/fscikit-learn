@@ -26,6 +26,8 @@ module sklearn_search_adapters
   use sklearn_knn_search,only:set_knn_parameter
   use sklearn_radius_search,only:set_radius_parameter
   use sklearn_density_search,only:set_density_parameter
+  use sklearn_optics_search,only:set_optics_parameter
+  use sklearn_optics,only:optics
   use sklearn_dbscan_search,only:set_dbscan_parameter
   use sklearn_dbscan,only:dbscan
   use sklearn_density,only:kernel_density
@@ -84,6 +86,7 @@ contains
     class(*),intent(in)::model
     pairwise=.false.
     select type(model)
+    type is(optics);pairwise=model%metric=='precomputed'
     type is(dbscan);pairwise=model%metric=='precomputed'.and..not.associated(model%metric_function)
     type is(kneighbors_classifier);pairwise=model%metric=='precomputed'.and..not.allocated(model%metric_object)
     type is(radius_neighbors_classifier);pairwise=model%metric=='precomputed'.and..not.allocated(model%metric_object)
@@ -374,6 +377,7 @@ contains
     call set_manifold_parameter(model,name,value,done);if(done)return
     call set_decomposition_parameter(model,name,value,done);if(done)return
     call set_neighbor_graph_parameter(model,name,value,done);if(done)return
+    call set_optics_parameter(model,name,value,done);if(done)return
     call set_dbscan_parameter(model,name,value,done);if(done)return
     call set_density_parameter(model,name,value,done);if(done)return
     call set_radius_parameter(model,name,value,done);if(done)return
@@ -1651,6 +1655,9 @@ contains
         call model%fit(x,yr)
       endif
       return
+    type is(optics)
+      call require(.not.present(sample_weight),'OPTICS fit does not accept sample_weight')
+      call model%fit(x);return
     type is(dbscan)
       call model%fit(x,sample_weight);return
     type is(kernel_density)

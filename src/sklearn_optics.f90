@@ -1,6 +1,8 @@
 ! Dense/CSR OPTICS and Xi extraction, following scikit-learn 1.6.1 cluster/_optics.py.
 ! See THIRD_PARTY_NOTICES.md for the retained BSD attribution.
 module sklearn_optics
+  use sklearn_neighbor_metric_params,only:neighbor_metric_parameters
+  use sklearn_pairwise_distances,only:public_distances=>pairwise_distances
   use sklearn_common, only: dp,require,check_x
   use sklearn_model_distances, only: pairwise_distances
   use sklearn_sparse,only:csr_matrix
@@ -41,6 +43,9 @@ module sklearn_optics
     module procedure compute_graph_integer,compute_graph_fraction,compute_graph_csr,compute_graph_csr_fraction
   end interface
   type :: optics
+    type(neighbor_metric_parameters)::metric_params
+    character(16)::algorithm='auto'
+    integer::leaf_size=30
     integer :: n_features_in_=0,min_samples=5,min_cluster_size=0,min_samples_=0,min_cluster_size_=0
     real(dp) :: min_samples_fraction=-1,min_cluster_fraction=-1
     real(dp) :: max_eps=huge(1._dp),max_eps_=0,eps=-1,xi=.05_dp,p=2
@@ -63,24 +68,125 @@ contains
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
   end subroutine
 
-  function compute_graph_integer(x,min_samples,max_eps,metric,p,distance)result(graph)
-    real(dp),intent(in)::x(:,:)
+  function compute_dense_neighbors(x,min_samples,max_eps,metric,p,distance,metric_params,algorithm,leaf_size)result(graph)
+    use sklearn_distance_metrics,only:get_metric
+    real(dp),target,intent(in)::x(:,:)
     integer,intent(in)::min_samples
     real(dp),optional,intent(in)::max_eps,p
-    character(*),optional,intent(in)::metric
+    character(*),optional,intent(in)::metric,algorithm
+    integer,optional,intent(in)::leaf_size
     procedure(graph_distance),optional::distance
+    type(neighbor_metric_parameters),optional,intent(in)::metric_params
     type(optics_graph_result)::graph
-    character(32)::kind
+    type(nearest_neighbors)::search
+    type(neighbor_metric_parameters)::params
+    real(dp),allocatable::core(:),distances(:,:)
+    integer,allocatable::indices(:,:),radius_ids(:)
     real(dp)::radius,power
-    integer::n
-    type(ieee_status_type)::status
-    call optics_quiet(status)
+    character(32)::kind
+    integer::n,first,last,chunk_rows,batches
+    logical::exceeded
     call check_x(x);n=size(x,1)
     call require(min_samples>=2.and.min_samples<=n,'invalid OPTICS graph min_samples')
     radius=ieee_value(0._dp,ieee_positive_inf);if(present(max_eps))radius=max_eps
     call require(.not.ieee_is_nan(radius),'OPTICS graph max_eps must not be NaN')
     call require(radius>=0,'OPTICS graph max_eps must be nonnegative')
     kind='minkowski';if(present(metric))kind=metric
+    call require(kind/='pyfunc','OPTICS requires a callable procedure rather than pyfunc metric name')
+    power=2;if(present(p))power=p
+    search%n_neighbors=min_samples;search%radius=radius;search%metric=kind;search%p=power
+    if(present(algorithm))search%algorithm=algorithm
+    if(present(leaf_size))search%leaf_size=leaf_size
+    if(present(metric_params))params=metric_params
+    search%metric_params=params
+    if(present(distance))then
+      call require(.not.params%configured(),'OPTICS callback keyword parameters require a matching native wrapper')
+      call require(search%algorithm/='kd_tree','KDTree does not support callable metrics')
+      if(search%algorithm=='auto')then
+        search%algorithm='brute'
+        if(size(x,2)<=15.and.min_samples<n/2)search%algorithm='ball_tree'
+      end if
+      search%metric_object=get_metric(distance)
+    end if
+    call search%fit(x)
+    chunk_rows=optics_core_rows(n,min_samples,1024._dp,exceeded)
+    allocate(core(n));batches=0;first=1
+    do while(first<=n)
+      last=first+min(chunk_rows,n-first+1)-1
+      call search%kneighbors(x(first:last,:),distances,indices)
+      core(first:last)=distances(:,min_samples);batches=batches+1
+      deallocate(distances,indices);first=last+1
+    end do
+    graph=build_graph(n,min_samples,radius,rows,core,.true.)
+  contains
+    function rows(point,update,eligible)result(row)
+      integer,intent(in)::point
+      logical,intent(in)::update
+      logical,optional,intent(in)::eligible(:)
+      real(dp),allocatable::row(:),d(:,:)
+      integer,allocatable::ids(:)
+      type(csr_matrix)::edges
+      integer::j
+      allocate(row(n));row=ieee_value(0._dp,ieee_positive_inf)
+      if(.not.update)then
+        if(present(distance).and.search%fit_method_=='brute')then
+          d=public_distances(x(point:point,:),x,distance);row=d(1,:);radius_ids=[(j,j=1,n)];return
+        end if
+        edges=search%radius_neighbors_graph(x(point:point,:),radius,mode='distance')
+        radius_ids=edges%indices
+        do j=1,size(edges%data);row(edges%indices(j))=edges%data(j);end do
+      else
+        call require(present(eligible),'OPTICS dense update requires eligible rows')
+        ids=pack(radius_ids,eligible(radius_ids))
+        if(present(distance))then
+          d=public_distances(x(point:point,:),x(ids,:),distance)
+        else if(kind=='precomputed')then
+          row(ids)=x(point,ids);return
+        else if(allocated(params%covariance))then
+          call require(.false.,'OPTICS pairwise update requires vector V or explicit VI')
+        else if(kind=='minkowski'.and..not.allocated(params%p))then
+          d=public_distances(x(point:point,:),x(ids,:),kind,power,w=params%w,v=params%v,vi=params%vi)
+        else
+          d=public_distances(x(point:point,:),x(ids,:),kind,p=params%p,w=params%w,v=params%v,vi=params%vi)
+        end if
+        row(ids)=d(1,:)
+      end if
+    end function
+  end function
+
+  function compute_graph_integer(x,min_samples,max_eps,metric,p,distance,metric_params,algorithm,leaf_size)result(graph)
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::min_samples
+    real(dp),optional,intent(in)::max_eps,p
+    character(*),optional,intent(in)::metric
+    procedure(graph_distance),optional::distance
+    type(neighbor_metric_parameters),optional,intent(in)::metric_params
+    character(*),optional,intent(in)::algorithm
+    integer,optional,intent(in)::leaf_size
+    type(optics_graph_result)::graph
+    character(32)::kind
+    real(dp)::radius,power
+    integer::n
+    type(ieee_status_type)::status
+    call optics_quiet(status)
+    if(present(metric_params).or.present(algorithm).or.present(leaf_size))then
+      graph=compute_dense_neighbors(x,min_samples,max_eps,metric,p,distance,metric_params,algorithm,leaf_size)
+      call ieee_set_status(status);return
+    end if
+    if(present(metric))then
+      if(.not.any(metric==[character(32)::'minkowski','euclidean','l2','sqeuclidean','manhattan', &
+        'cityblock','l1','chebyshev','cosine','precomputed']))then
+        graph=compute_dense_neighbors(x,min_samples,max_eps,metric,p,distance,metric_params,algorithm,leaf_size)
+        call ieee_set_status(status);return
+      end if
+    end if
+    call check_x(x);n=size(x,1)
+    call require(min_samples>=2.and.min_samples<=n,'invalid OPTICS graph min_samples')
+    radius=ieee_value(0._dp,ieee_positive_inf);if(present(max_eps))radius=max_eps
+    call require(.not.ieee_is_nan(radius),'OPTICS graph max_eps must not be NaN')
+    call require(radius>=0,'OPTICS graph max_eps must be nonnegative')
+    kind='minkowski';if(present(metric))kind=metric
+    call require(kind/='pyfunc','OPTICS requires a callable procedure rather than pyfunc metric name')
     power=2;if(present(p))power=p
     if(.not.present(distance))then
       call require(any(kind==[character(32)::'minkowski','euclidean','l2','sqeuclidean','manhattan', &
@@ -174,17 +280,20 @@ contains
     end function
   end function
 
-  function compute_graph_fraction(x,min_samples,max_eps,metric,p,distance)result(graph)
+  function compute_graph_fraction(x,min_samples,max_eps,metric,p,distance,metric_params,algorithm,leaf_size)result(graph)
     real(dp),intent(in)::x(:,:),min_samples
     real(dp),optional,intent(in)::max_eps,p
     character(*),optional,intent(in)::metric
     procedure(graph_distance),optional::distance
+    type(neighbor_metric_parameters),optional,intent(in)::metric_params
+    character(*),optional,intent(in)::algorithm
+    integer,optional,intent(in)::leaf_size
     type(optics_graph_result)::graph
     type(ieee_status_type)::status
     call optics_quiet(status)
     call require(ieee_is_finite(min_samples),'OPTICS graph sample fraction must be finite')
     call require(min_samples>=0.and.min_samples<=1,'OPTICS graph sample fraction must be in [0,1]')
-    graph=compute_graph_integer(x,max(2,int(min_samples*size(x,1))),max_eps,metric,p,distance)
+    graph=compute_graph_integer(x,max(2,int(min_samples*size(x,1))),max_eps,metric,p,distance,metric_params,algorithm,leaf_size)
     call ieee_set_status(status)
   end function
 
@@ -330,29 +439,12 @@ contains
     if(trim(self%metric)=='precomputed') then
       call require(size(x,2)==n,'OPTICS distance matrix must be square')
       call require(all(x>=0),'OPTICS distances must be nonnegative')
-      do i=1,n
-        call require(all(abs(x(i,:)-x(:,i))<=1.e-10_dp*max(1._dp,abs(x(i,:)))), &
-          'OPTICS distance matrix must be symmetric')
-        call require(abs(x(i,i))<=1.e-12_dp,'OPTICS distance diagonal must be zero')
-      end do
     end if
-    graph=build_graph(n,self%min_samples_,self%max_eps_,legacy_rows)
+    graph=compute_dense_neighbors(x,self%min_samples_,self%max_eps_,self%metric,self%p, &
+      metric_params=self%metric_params,algorithm=self%algorithm,leaf_size=self%leaf_size)
     self%n_features_in_=size(x,2)
     call optics_set_graph(self,graph)
     call ieee_set_status(status)
-  contains
-    function legacy_rows(point,update,eligible)result(row)
-      integer,intent(in)::point
-      logical,intent(in)::update
-      logical,optional,intent(in)::eligible(:)
-      real(dp),allocatable::row(:),distances(:,:)
-      if(trim(self%metric)=='precomputed')then
-        row=x(point,:)
-      else
-        distances=pairwise_distances(x(point:point,:),x,self%metric,self%p);row=distances(1,:)
-      end if
-      row(point)=0
-    end function
   end subroutine
 
   function optics_fit_predict(self,x) result(labels)
@@ -400,8 +492,8 @@ contains
     call require(self%max_eps>=0,'invalid OPTICS max_eps')
     call require(.not.ieee_is_nan(self%eps),'invalid OPTICS eps')
     call require(self%eps==-1 .or. self%eps>=0,'invalid OPTICS eps')
-    call require(.not.ieee_is_nan(self%p),'invalid OPTICS Minkowski p')
-    call require(self%p>0,'invalid OPTICS Minkowski p')
+    call require(ieee_is_finite(self%p),'invalid OPTICS Minkowski p')
+    call require(self%p>=1,'invalid OPTICS Minkowski p')
     call require(trim(self%cluster_method)=='xi' .or. trim(self%cluster_method)=='dbscan', &
       'invalid OPTICS cluster_method')
     call require(ieee_is_finite(self%xi),'invalid OPTICS xi')
@@ -414,7 +506,8 @@ contains
     else
       prepared=x
     end if
-    graph=compute_graph_csr(prepared,self%min_samples_,self%max_eps_,self%metric,self%p,self%working_memory)
+    graph=compute_graph_csr(prepared,self%min_samples_,self%max_eps_,self%metric,self%p,self%working_memory, &
+      self%metric_params,self%algorithm,self%leaf_size)
     self%n_features_in_=x%n_cols
     call optics_set_graph(self,graph)
     call ieee_set_status(status)
@@ -471,11 +564,14 @@ contains
     end if
   end function
 
-  function compute_graph_csr(x,min_samples,max_eps,metric,p,working_memory)result(graph)
+  function compute_graph_csr(x,min_samples,max_eps,metric,p,working_memory,metric_params,algorithm,leaf_size)result(graph)
     type(csr_matrix),intent(in)::x
     integer,intent(in)::min_samples
     real(dp),optional,intent(in)::max_eps,p,working_memory
     character(*),optional,intent(in)::metric
+    type(neighbor_metric_parameters),optional,intent(in)::metric_params
+    character(*),optional,intent(in)::algorithm
+    integer,optional,intent(in)::leaf_size
     type(optics_graph_result)::graph
     type(nearest_neighbors)::search
     type(csr_matrix),target::work,query_batch
@@ -493,10 +589,14 @@ contains
     call require(.not.ieee_is_nan(radius),'OPTICS graph max_eps must not be NaN')
     call require(radius>=0,'OPTICS graph max_eps must be nonnegative')
     kind='minkowski';if(present(metric))kind=metric
+    call require(kind/='pyfunc','OPTICS requires a callable procedure rather than pyfunc metric name')
     power=2;if(present(p))power=p
     call require(.not.ieee_is_nan(power),'OPTICS graph p must not be NaN')
     call require(power>0,'OPTICS graph p must be positive')
     work=x;search%n_neighbors=min_samples;search%metric=kind;search%p=power;search%radius=radius
+    if(present(algorithm))search%algorithm=algorithm
+    if(present(leaf_size))search%leaf_size=leaf_size
+    if(present(metric_params))search%metric_params=metric_params
     call search%fit(work)
     memory=1024._dp;if(present(working_memory))memory=working_memory
     batch_rows=optics_core_rows(n,min_samples,memory,exceeded)
@@ -542,7 +642,10 @@ contains
         else
           call require(kind/='minkowski','OPTICS sparse Minkowski reachability updates are unsupported by sklearn')
           reference=optics_sparse_rows(work,ids)
-          if(kind=='cosine'.or.kind=='euclidean'.or.kind=='l2')then
+          if(present(metric_params))then
+            pair_distances=public_distances(query,reference,metric=kind,p=metric_params%p, &
+              w=metric_params%w,v=metric_params%v,vi=metric_params%vi);row(ids)=pair_distances(1,:)
+          else if(kind=='cosine'.or.kind=='euclidean'.or.kind=='l2')then
             if(kind=='cosine')then
               call sparse_kneighbors(reference,query,pair_distances,pair_indices,size(ids),'cosine')
             else
@@ -560,17 +663,20 @@ contains
     end function
   end function
 
-  function compute_graph_csr_fraction(x,min_samples,max_eps,metric,p,working_memory)result(graph)
+  function compute_graph_csr_fraction(x,min_samples,max_eps,metric,p,working_memory,metric_params,algorithm,leaf_size)result(graph)
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::min_samples
     real(dp),optional,intent(in)::max_eps,p,working_memory
     character(*),optional,intent(in)::metric
+    type(neighbor_metric_parameters),optional,intent(in)::metric_params
+    character(*),optional,intent(in)::algorithm
+    integer,optional,intent(in)::leaf_size
     type(optics_graph_result)::graph
     type(ieee_status_type)::status
     call optics_quiet(status)
     call require(ieee_is_finite(min_samples),'OPTICS graph sample fraction must be finite')
     call require(min_samples>=0.and.min_samples<=1,'OPTICS graph sample fraction must be in [0,1]')
-    graph=compute_graph_csr(x,max(2,int(min_samples*x%n_rows)),max_eps,metric,p,working_memory)
+    graph=compute_graph_csr(x,max(2,int(min_samples*x%n_rows)),max_eps,metric,p,working_memory,metric_params,algorithm,leaf_size)
     call ieee_set_status(status)
   end function
 

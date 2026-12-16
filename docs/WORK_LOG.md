@@ -28100,3 +28100,48 @@ The owned temporary build was removed after validation: 478
 files / 527,889,595 logical bytes. Reports are in
 `validation/results/dbscan_metrics/`.
 
+
+
+2026-12-15 OPTICS metric parameters, backends and typed searches
+OPTICS now supports named metric parameters and auto/brute/KDTree/BallTree
+backend controls (2026-12-15). Dense core queries use bounded neighbor
+batches; radius membership and reachability updates preserve backend
+ordering and forward p/w/V/VI values. Dense precomputed matrices may be
+asymmetric and have nonzero diagonals, matching sklearn. Dense and CSR
+integer/fraction graph overloads append metric_params, algorithm and
+leaf_size controls. Dense graph callbacks support explicit brute/BallTree
+selection. Clones preserve constructor controls; bare target-free Grid
+and Randomized searches work with custom scorers. Typed setters keep
+invalid numeric sentinels distinct from None. CSR-only batch diagnostics
+still clear on dense refits. No estimator type was added.
+
+Windows checked fpm validation passes 14 native suites, eight guards
+(including four paired sklearn invalid-sentinel cases), and all 2,184
+raw sklearn 1.6.1 / SciPy 1.15.3 configurations: 810 accepted fits / 8,100
+result groups and 1,374 matching rejections. New ordering, predecessors,
+labels and hierarchy comparisons are exact; distance tolerances are
+3e-12 relative/absolute with matching NaNs and infinity patterns. The
+existing SciPy-wheel scalar power adapter now serves public Minkowski
+distances, fixing weighted reachability rounding without new numerical
+exceptions. No reference values or fixtures were substituted.
+
+Retained checks pass 432 dense result groups; 1,280 public graph cases
+/ 6,400 groups (1,276 direct matches and four existing replay certificates);
+615 CSR fixtures / 3,945 groups plus 120 rejections; 1,564 core-budget
+fixtures / 11,589 groups plus 30 rejections; and 200 targeted public
+Minkowski cases (80 accepted / 120 rejected). All 128 neighbor-graph
+searches pass with identical numeric hashes. These are retained criteria,
+not newly relaxed comparisons. OPTICS search coverage is native
+regression coverage, not an exhaustive Python search comparison.
+
+The retained 2000 x 1000000 CSR feature probe peaks at 9,584,640 bytes;
+the 4000-neighbor / 1 MiB core-budget probe peaks at 10,334,208 bytes.
+Each remains below its existing 128 MiB bound; these are scoped probes,
+not general memory guarantees. Estimator callbacks, CSR graph callbacks
+and an explicit public-graph p=None flag remain gaps. Estimator p remains
+finite and >= 1, matching its separate sklearn constructor contract.
+Verified cleanup removed 522 owned files /
+470,714,081 logical bytes. Reports are retained in
+`validation/results/optics_metrics/`. Reproduce with
+`validation/build_optics_metrics.py`, then `validation/check_optics_metrics.py`.
+

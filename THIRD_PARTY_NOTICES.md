@@ -6006,3 +6006,9 @@ Existing kernel, tree, sampling and numerical helper notices still apply.
 ### DBSCAN metric parameters and callable adapters
 
 `src/sklearn_dbscan.f90` and `src/sklearn_dbscan_search.f90` additionally adapt scikit-learn 1.6.1 `cluster/_dbscan.py` and `neighbors/_base.py` metric selection, radius neighborhoods and constructor contracts, under the retained scikit-learn BSD notice. Typed procedure-pointer parameters, owned CSR callback rows and native constructor dispatch are original MIT contributions.
+
+### OPTICS metric parameters and backend controls
+
+`src/sklearn_optics.f90` and `src/sklearn_optics_search.f90` additionally adapt scikit-learn 1.6.1 `cluster/_optics.py`, `neighbors/_base.py` and `metrics/pairwise.py` core-neighbor, radius, parameter forwarding and constructor contracts under the retained sklearn BSD notice. Typed storage, bounded native query adapters and parameter dispatch are MIT contributions. Existing SciPy distance-kernel notices remain applicable.
+
+OPTICS reachability also reuses the existing original MIT `sklearn_robust_math.c` scalar power adapter for SciPy Windows-wheel Minkowski arithmetic in `sklearn_pairwise_distances.f90`. The SciPy 1.15.3 `spatial/src/distance_metrics.h` Minkowski transform and scalar accumulation contracts retain the existing SciPy BSD attribution; no SciPy binary is linked.
