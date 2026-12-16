@@ -38,8 +38,10 @@ module sklearn_gaussian_process
     procedure :: predict_std_multi=>gp_predict_std_multi
     procedure :: predict_cov=>gp_predict_cov
     procedure :: predict_cov_multi=>gp_predict_cov_multi
-    procedure :: sample_y=>gp_sample_y
-    procedure :: sample_y_multi=>gp_sample_y_multi
+    procedure,private :: sample_y_seed=>gp_sample_y,sample_y_stream=>gp_sample_y_stream
+    generic :: sample_y=>sample_y_seed,sample_y_stream
+    procedure,private :: sample_y_multi_seed=>gp_sample_y_multi,sample_y_multi_stream=>gp_sample_y_multi_stream
+    generic :: sample_y_multi=>sample_y_multi_seed,sample_y_multi_stream
     procedure :: log_marginal_likelihood=>gp_likelihood
     procedure, private :: score_vector=>gp_score_vector,score_matrix=>gp_score_matrix
     generic :: score=>score_vector,score_matrix
@@ -163,12 +165,13 @@ contains
       end do
     end if
   end function
-  subroutine validate_controls(self)
+  subroutine validate_controls(self,random_state)
+    type(legacy_random_state),optional,intent(in)::random_state
     class(gaussian_process_regressor), intent(in) :: self
     call require(any(self%optimizer==[character(24)::'none','fmin_l_bfgs_b','callable']),'GP unsupported optimizer')
     if(self%optimizer=='callable')call require(associated(self%optimizer_function),'GP optimizer callback is unset')
     call require(self%n_targets>=0,'GP n_targets must be nonnegative (zero means automatic)')
-    call require(self%random_state>=0,'GP random_state must be nonnegative')
+    if(.not.present(random_state))call require(self%random_state>=0,'GP random_state must be nonnegative')
     call require(self%n_restarts_optimizer>=0,'GP optimizer restart count must be nonnegative')
     call require(self%max_iter>0.and.self%max_fun>0,'GP optimizer iteration and evaluation limits must be positive')
     call require(ieee_is_finite(self%tol).and.ieee_is_finite(self%ftol),'GP optimizer tolerances must be finite')
@@ -243,11 +246,13 @@ contains
       evaluations=evaluations+1
     end subroutine
   end subroutine
-  subroutine optimize_kernel(self,variance)
+  subroutine optimize_kernel(self,variance,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(gaussian_process_regressor), intent(inout) :: self
     real(dp), intent(in) :: variance(:)
     type(gp_kernel) :: initial
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),target :: local_rng
+    type(legacy_random_state),pointer :: rng
     real(dp), allocatable :: bounds(:,:),point(:)
     character(60) :: message
     integer :: run,d,i,best,iterations,evaluations
@@ -258,7 +263,12 @@ contains
     if(self%optimizer=='none'.or.self%kernel_%n_dims()==0) then
       allocate(self%optimization_values_(0),self%optimization_points_(0,self%kernel_%n_dims()));return
     end if
-    initial=self%kernel_;d=initial%n_dims();bounds=initial%bounds();call rng%seed(self%random_state)
+    initial=self%kernel_;d=initial%n_dims();bounds=initial%bounds()
+    if(present(random_state))then
+      rng=>random_state
+    else
+      call local_rng%seed(self%random_state);rng=>local_rng
+    end if
     self%optimizer_status_available_=self%optimizer/='callable'
     if(self%n_restarts_optimizer>0) call require(all(ieee_is_finite(bounds)), &
       'GP optimizer restarts require finite bounds')
@@ -286,14 +296,15 @@ contains
     self%n_optimization_runs_=self%n_restarts_optimizer+1
     self%kernel_=initial%with_theta(self%optimization_points_(best,:))
   end subroutine
-  subroutine fit_core(self,x,y,matrix_targets)
+  subroutine fit_core(self,x,y,matrix_targets,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(gaussian_process_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
     logical, intent(in) :: matrix_targets
     real(dp), allocatable :: variance(:)
     real(dp) :: value
     integer :: n,q,j
-    call check_xy(x,size(y,1));call check_x(y);call validate_controls(self)
+    call check_xy(x,size(y,1));call check_x(y);call validate_controls(self,random_state)
     n=size(y,1);q=size(y,2)
     if(self%n_targets>0) call require(q==self%n_targets,'GP target count differs from n_targets')
     variance=noise_variance(self,n);self%kernel_=configured_kernel(self)
@@ -315,7 +326,7 @@ contains
       end do
     end if
     self%y_train_mean_=self%y_train_means_(1);self%y_train_std_=self%y_train_stds_(1)
-    call optimize_kernel(self,variance)
+    call optimize_kernel(self,variance,random_state)
     value=likelihood_value(self%kernel_,x,self%y_train_,variance,l_out=self%l_,coef_out=self%alpha_multi_)
     call require(ieee_is_finite(value),'GP kernel matrix is not positive definite')
     self%log_marginal_likelihood_=value
@@ -329,15 +340,17 @@ contains
     if(allocated(self%alpha_)) deallocate(self%alpha_)
     if(q==1) self%alpha_=self%alpha_multi_(:,1)
   end subroutine
-  subroutine gp_fit_vector(self,x,y)
+  subroutine gp_fit_vector(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(gaussian_process_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
-    call fit_core(self,x,reshape(y,[size(y),1]),.false.)
+    call fit_core(self,x,reshape(y,[size(y),1]),.false.,random_state)
   end subroutine
-  subroutine gp_fit_matrix(self,x,y)
+  subroutine gp_fit_matrix(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(gaussian_process_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
-    call fit_core(self,x,y,.true.)
+    call fit_core(self,x,y,.true.,random_state)
   end subroutine
   integer function output_count(self) result(q)
     class(gaussian_process_regressor), intent(in) :: self
@@ -443,25 +456,32 @@ contains
     call require(output_count(self)==1,'GP multiple targets require predict_std_multi')
     all_std=self%predict_std_multi(x);std=all_std(:,1)
   end function
-  function gp_sample_y_multi(self,x,n_samples,random_state) result(samples)
+  function sample_multi_core(self,x,n_samples,seed,random_state) result(samples)
     ! sklearn 1.6.1 _gpr.py sample_y and NumPy RandomState SVD-normal sampling.
     ! Native Jacobi right-singular vectors choose a reproducible native basis.
     class(gaussian_process_regressor), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    integer, optional, intent(in) :: n_samples,random_state
+    integer, optional, intent(in) :: n_samples
+    integer,intent(in)::seed
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     real(dp), allocatable :: samples(:,:,:),mean(:,:),cov(:,:,:),singular(:),u(:,:),v(:,:),z(:)
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),target :: local_rng
+    type(legacy_random_state),pointer :: rng
     real(dp) :: scale
-    integer :: draws,seed,n,q,i,j,k
+    integer :: draws,n,q,i,j,k
     draws=1;if(present(n_samples)) draws=n_samples
-    seed=0;if(present(random_state)) seed=random_state
     call require(draws>=0,'GP sample count must be nonnegative')
-    call require(seed>=0,'GP sampling random_state must be nonnegative')
+    if(.not.present(random_state))call require(seed>=0,'GP sampling random_state must be nonnegative')
     call check_x(x);n=size(x,1);q=output_count(self)
     call require(int(n,int64)*q<=int(huge(1),int64)/max(1,draws),'GP sample output exceeds integer capacity')
     mean=self%predict_multi(x);cov=self%predict_cov_multi(x)
     call require(all(ieee_is_finite(mean)).and.all(ieee_is_finite(cov)),'GP sampling moments must be finite')
-    allocate(samples(n,q,draws),singular(n),u(n,n),v(n,n),z(n));call rng%seed(seed)
+    allocate(samples(n,q,draws),singular(n),u(n,n),v(n,n),z(n))
+    if(present(random_state))then
+      rng=>random_state
+    else
+      call local_rng%seed(seed);rng=>local_rng
+    end if
     do k=1,q
       scale=maxval(abs(cov(:,:,k)))
       if(scale==0) then
@@ -478,6 +498,32 @@ contains
         samples(:,k,j)=mean(:,k)+matmul(v,z)
       end do
     end do
+  end function
+  function gp_sample_y_multi(self,x,n_samples,random_state) result(samples)
+    class(gaussian_process_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer,optional,intent(in)::n_samples,random_state
+    real(dp),allocatable::samples(:,:,:)
+    integer::seed
+    seed=0;if(present(random_state))seed=random_state
+    samples=sample_multi_core(self,x,n_samples,seed)
+  end function
+  function gp_sample_y_multi_stream(self,x,n_samples,random_state) result(samples)
+    class(gaussian_process_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer,optional,intent(in)::n_samples
+    type(legacy_random_state),target,intent(inout)::random_state
+    real(dp),allocatable::samples(:,:,:)
+    samples=sample_multi_core(self,x,n_samples,0,random_state)
+  end function
+  function gp_sample_y_stream(self,x,n_samples,random_state) result(samples)
+    class(gaussian_process_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer,optional,intent(in)::n_samples
+    type(legacy_random_state),target,intent(inout)::random_state
+    real(dp),allocatable::samples(:,:),all_samples(:,:,:)
+    call require(output_count(self)==1,'GP multiple targets require sample_y_multi')
+    all_samples=self%sample_y_multi(x,n_samples,random_state);samples=all_samples(:,1,:)
   end function
   function gp_sample_y(self,x,n_samples,random_state) result(samples)
     class(gaussian_process_regressor), intent(in) :: self

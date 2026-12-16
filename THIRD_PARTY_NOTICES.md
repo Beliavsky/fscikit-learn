@@ -6194,3 +6194,7 @@ Native wrappers are MIT; existing sklearn BSD and optimizer/RNG notices remain.
 BernoulliRBM CSC, borrowed constructor/sampling streams and unvalidated Gibbs
 input adapters follow sklearn 1.6.1 neural_network/_rbm.py. Native adapters
 are MIT; existing sklearn BSD, NumPy and SciPy numerical notices remain.
+
+GaussianProcessRegressor borrowed fit and sampling streams follow sklearn 1.6.1
+gaussian_process/_gpr.py. Native typed adapters are MIT; the existing sklearn BSD
+and NumPy numerical notices continue to apply.
