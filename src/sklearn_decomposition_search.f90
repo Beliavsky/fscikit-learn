@@ -63,6 +63,7 @@ contains
    block
     type(locally_linear_embedding)::fresh
     fresh%n_neighbors=model%n_neighbors
+    fresh%neighbors_algorithm=model%neighbors_algorithm
     fresh%n_components=model%n_components
     fresh%reg=model%reg
     fresh%method=model%method
@@ -346,6 +347,8 @@ contains
    end select
   type is(locally_linear_embedding)
    select case(name)
+   case('neighbors_algorithm')
+    model%neighbors_algorithm=text_value(value,len(model%neighbors_algorithm))
    case('n_neighbors')
     model%n_neighbors=value%as_integer()
    case('n_components')

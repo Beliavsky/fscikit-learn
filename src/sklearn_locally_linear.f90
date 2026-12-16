@@ -18,6 +18,9 @@ module sklearn_locally_linear
   end type
   type :: locally_linear_embedding
     integer :: n_neighbors=5,n_components=2
+    character(16)::neighbors_algorithm='auto',neighbors_method_='auto'
+    type(nearest_neighbors),private::neighbor_search_
+    logical,private::neighbor_search_fitted_=.false.
     character(8)::eigen_solver='auto',eigen_solver_used_=''
     real(dp)::tol=1.e-6_dp
     integer::max_iter=100,random_state=0
@@ -167,11 +170,14 @@ contains
     real(dp),allocatable::initial(:)
     character(120)::message
     integer::info,factor_info
-    real(dp), allocatable :: distances(:,:),w(:,:),alignment(:,:),values(:),vectors(:,:)
+    real(dp), allocatable :: w(:,:),alignment(:,:),values(:),vectors(:,:),neighbor_features(:,:)
+    integer,allocatable::prepared_indices(:,:)
+    type(nearest_neighbors)::empty_search
     real(dp), allocatable :: local(:,:),local_values(:),local_vectors(:,:),projector(:,:)
     integer, allocatable :: order(:)
     integer :: n,p,k,d,i,j,a,b,column
     call check_x(x); n=size(x,1); p=size(x,2); k=self%n_neighbors; d=self%n_components
+    call require(any(self%neighbors_algorithm==[character(16)::'auto','brute','kd_tree','ball_tree']),'invalid LLE neighbors_algorithm')
     call require(any(self%eigen_solver==[character(8)::'auto','dense','arpack']),'invalid LLE eigen_solver')
     call require(ieee_is_finite(self%tol).and.self%tol>=0,'LLE tol must be finite and nonnegative')
     call require(self%max_iter>0,'LLE max_iter must be positive')
@@ -194,7 +200,13 @@ contains
     if(self%method=='ltsa') call require(k>d,'LTSA needs n_neighbors > n_components')
     self%n_features_in_=p;self%n_features_out_=d
     self%x_fit_=x
-    if(.not.present(neighbor_indices))distances=pairwise_distances(x,x)
+    self%neighbor_search_=empty_search;self%neighbor_search_fitted_=.false.;self%neighbors_method_='auto'
+    if(.not.present(neighbor_indices))then
+      self%neighbor_search_%n_neighbors=k;self%neighbor_search_%algorithm=self%neighbors_algorithm
+      call self%neighbor_search_%fit(x)
+      call lle_neighbor_input(self%neighbor_search_,k,neighbor_features,prepared_indices,.false.)
+      self%neighbors_method_=self%neighbor_search_%fit_method_;self%neighbor_search_fitted_=.true.
+    end if
     if(allocated(self%neighbors_)) deallocate(self%neighbors_,self%weights_)
     allocate(self%neighbors_(n,k),self%weights_(n,k),w(n,n),alignment(n,n)); w=0; alignment=0
     self%weights_=0
@@ -204,7 +216,7 @@ contains
         order=neighbor_indices(i,:)
         call require(all(order>=1).and.all(order<=n),'functional LLE neighbor index out of bounds')
       else
-        distances(i,i)=huge(1._dp);order=argsort(distances(i,:))
+        order=prepared_indices(i,:)
       end if
       self%neighbors_(i,:)=order(:k)
       if(self%method=='standard') then
@@ -291,14 +303,24 @@ contains
     class(locally_linear_embedding), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:),distances(:,:),weights(:)
-    integer, allocatable :: order(:)
+    integer,allocatable::indices(:,:)
     integer :: i,k
-    call require(allocated(self%embedding_),'LLE is not fitted')
-    call check_xy(transpose(x),size(self%x_fit_,2)); k=size(self%neighbors_,2)
-    distances=pairwise_distances(x,self%x_fit_); allocate(z(size(x,1),size(self%embedding_,2)))
+    call require(allocated(self%embedding_).and.self%neighbor_search_fitted_,'LLE is not fitted')
+    call check_xy(transpose(x),size(self%x_fit_,2));k=self%n_neighbors
+    call require(k>0.and.k<=size(self%x_fit_,1),'LLE query n_neighbors exceeds fitted samples')
+    call require(self%n_components>=0,'LLE query n_components must be nonnegative')
+    call require(self%n_components==size(self%embedding_,2).or.size(self%embedding_,2)==1, &
+      'LLE query n_components cannot receive the fitted embedding')
+    call require(ieee_is_finite(self%reg),'invalid LLE regularization')
+    call self%neighbor_search_%kneighbors(x,distances,indices,n_neighbors=k)
+    allocate(z(size(x,1),self%n_components))
     do i=1,size(x,1)
-      order=argsort(distances(i,:)); weights=barycenter(x(i,:),self%x_fit_(order(:k),:),self%reg)
-      z(i,:)=matmul(weights,self%embedding_(order(:k),:))
+      weights=barycenter(x(i,:),self%x_fit_(indices(i,:),:),self%reg)
+      if(size(self%embedding_,2)==1)then
+        z(i,:)=sum(weights*self%embedding_(indices(i,:),1))
+      else
+        z(i,:)=matmul(weights,self%embedding_(indices(i,:),:))
+      end if
     end do
   end function
   function lle_fit_transform(self,x,random_state) result(z)

@@ -8,6 +8,8 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+LLE now exposes neighbors_algorithm='auto'/'brute'/'kd_tree'/'ball_tree' through owned native NearestNeighbors fitting and queries. Training indices follow sklearn's explicit-query/first-neighbor-drop semantics, including duplicate ties. Native neighbors_method_ identifies the fitted backend; clones and typed searches preserve constructor controls. Queries retain fitted backend state and current query controls. Dense alignment storage remains quadratic; estimator CSR input and n_jobs are not implemented.
+
 Isomap now exposes neighbors_algorithm='auto'/'brute'/'kd_tree'/'ball_tree'
 (2026-12-16). Dense feature fitting retains an owned native NearestNeighbors
 estimator and uses its selected backend for training neighborhoods and dense
@@ -35650,3 +35652,5 @@ The package remains MIT with retained sklearn/SciPy/NumPy BSD attribution.
 Breadth stays 225 public native types / 207 sklearn 1.6.1 estimator-name
 counterparts. Overall method/parameter/storage/numerical completeness remains
 unmeasured; the broader translation and documented gaps remain unfinished.
+
+LLE backend validation (2026-12-16, sklearn 1.6.1): 11 bounds/FPE-checked suites and three matching invalid-control rejections passed. The direct audit covered 140 configurations / 1,260 output groups, all four LLE methods, native backends, duplicate points, nested pipelines, live query controls and typed searches. Raw coordinates differed in 137 cases; training/query/cross Gram matrices matched, accounting for eigenvector sign/basis ambiguity. Retained audits passed 164 functional cases and 128 graph/search configurations (86 accepted, 42 matching rejections; identical raw output hashes). The 74-case solver/RNG audit retained four existing modified adaptive-nullity roundoff certificates, with no unqualified differences. The 200,000-row x 64-training-point query peaked at 36,425,728 bytes, below 64 MiB; its former full distance table alone would need 102,400,000 bytes. Validation removed the owned Temp build (494 files, 544,633,227 logical bytes). Reproduce using validation/build_lle_neighbors.py then validation/check_lle_neighbors.py; reports remain under validation/results/lle_neighbors when retained locally.

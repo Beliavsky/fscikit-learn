@@ -247,6 +247,7 @@ contains
       block
         type(locally_linear_embedding)::fresh
         fresh%n_neighbors=model%n_neighbors
+        fresh%neighbors_algorithm=model%neighbors_algorithm
         fresh%n_components=model%n_components
         fresh%reg=model%reg
         fresh%method=model%method

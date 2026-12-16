@@ -6082,3 +6082,9 @@ Isomap neighbors_algorithm dispatch and fitted backend integration follow
 scikit-learn 1.6.1 manifold/_isomap.py and neighbors/_base.py. The native owned
 backend state and typed dispatch are MIT contributions; upstream KD/BallTree
 and sklearn BSD attributions remain in this notice and LICENSES/.
+
+LocallyLinearEmbedding neighbor backend fitting, explicit training queries,
+live query parameters and composed typed backend searches follow scikit-learn
+1.6.1 manifold/_locally_linear.py and neighbors/_base.py. Native owned estimator
+state and dispatch adapters are MIT contributions; sklearn BSD attribution and
+the retained tree/linear-algebra notices remain in LICENSES/ and this file.
