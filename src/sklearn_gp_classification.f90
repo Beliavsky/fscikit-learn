@@ -101,13 +101,14 @@ contains
       kernel=constant_covariance(self%amplitude,.true.)*rbf_covariance_kernel(self%length_scale,.true.)
     end if
   end function
-  subroutine validate_controls(self)
+  subroutine validate_controls(self,random_state)
+    type(legacy_random_state),optional,intent(in)::random_state
     class(gaussian_process_classifier), intent(in) :: self
     call require(self%max_iter_predict>0,'GPC max_iter_predict must be positive')
     call require(any(self%multi_class==[character(24)::'one_vs_rest','one_vs_one']),'GPC unsupported multi_class mode')
     call require(any(self%optimizer==[character(24)::'none','fmin_l_bfgs_b','callable']),'GPC unsupported optimizer')
     if(self%optimizer=='callable')call require(associated(self%optimizer_function),'GPC optimizer callback is unset')
-    call require(self%random_state>=0,'GPC random_state must be nonnegative')
+    if(.not.present(random_state))call require(self%random_state>=0,'GPC random_state must be nonnegative')
     call require(self%n_restarts_optimizer>=0,'GPC optimizer restart count must be nonnegative')
     call require(self%max_iter>0.and.self%max_fun>0,'GPC optimizer iteration and evaluation limits must be positive')
     call require(ieee_is_finite(self%tol).and.ieee_is_finite(self%ftol),'GPC optimizer tolerances must be finite')
@@ -275,11 +276,13 @@ contains
       evaluations=evaluations+1
     end subroutine
   end subroutine
-  subroutine optimize_channel(self,channel,initial)
+  subroutine optimize_channel(self,channel,initial,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(gaussian_process_classifier), intent(inout) :: self
     integer, intent(in) :: channel
     type(gp_kernel), intent(in) :: initial
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),target :: local_rng
+    type(legacy_random_state),pointer :: rng
     real(dp), allocatable :: bounds(:,:),point(:)
     integer :: run,i,best,iterations,evaluations,ntrain
     character(60) :: message
@@ -289,7 +292,18 @@ contains
       self%log_marginal_likelihoods_(channel)=laplace_value(initial,self%x_train_(self%training_indices_(:ntrain,channel),:), &
         self%targets_(:ntrain,channel),self%max_iter_predict,self%warm_start,self%mode_cache_(:ntrain,channel));return
     end if
-    bounds=initial%bounds();call rng%seed(self%random_state);best=1
+    bounds=initial%bounds();best=1
+    if(present(random_state))then
+      if(self%n_classes_==2)then
+        rng=>random_state
+      else
+        ! sklearn multiclass _fit_binary clones its RandomState at channel entry.
+        ! Callback access to the original stream can affect the next clone.
+        local_rng=random_state;rng=>local_rng
+      end if
+    else
+      call local_rng%seed(self%random_state);rng=>local_rng
+    end if
     self%optimizer_status_available_(channel)=self%optimizer/='callable'
     if(self%n_restarts_optimizer>0) call require(all(ieee_is_finite(bounds)),'GPC optimizer restarts require finite bounds')
     do run=1,self%n_optimization_runs_
@@ -321,14 +335,15 @@ contains
     self%kernels_(channel)=initial%with_theta(self%optimization_points_(best,:,channel))
     self%log_marginal_likelihoods_(channel)=-self%optimization_values_(best,channel)
   end subroutine
-  subroutine gpc_fit(self,x,y)
+  subroutine gpc_fit(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(gaussian_process_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     type(gp_kernel) :: initial
     type(laplace_state) :: state
     integer :: n,c,channels,k,d,i,j,r,ntrain,idx
-    call check_xy(x,size(y));initial=configured_kernel(self);call validate_controls(self)
+    call check_xy(x,size(y));initial=configured_kernel(self);call validate_controls(self,random_state)
     self%classes_=unique_labels(y);c=size(self%classes_);call require(c>=2,'GPC requires at least two classes')
     n=size(y);channels=c;if(c==2) channels=1
     self%fitted_one_vs_one_=self%multi_class=='one_vs_one'.and.c>2
@@ -393,7 +408,7 @@ contains
       else
         self%targets_(:,k)=merge(1._dp,0._dp,y==self%classes_(k))
       end if
-      call optimize_channel(self,k,initial)
+      call optimize_channel(self,k,initial,random_state)
       self%fit_initial_cache_(:,k)=self%mode_cache_(:,k)
       state=posterior_mode(self%kernels_(k)%matrix(x(self%training_indices_(:ntrain,k),:)), &
         self%targets_(:ntrain,k),self%max_iter_predict,self%warm_start,self%mode_cache_(:ntrain,k))

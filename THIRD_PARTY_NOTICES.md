@@ -6198,3 +6198,7 @@ are MIT; existing sklearn BSD, NumPy and SciPy numerical notices remain.
 GaussianProcessRegressor borrowed fit and sampling streams follow sklearn 1.6.1
 gaussian_process/_gpr.py. Native typed adapters are MIT; the existing sklearn BSD
 and NumPy numerical notices continue to apply.
+
+GaussianProcessClassifier borrowed streams and serial multiclass RNG cloning
+follow sklearn 1.6.1 gaussian_process/_gpc.py and multiclass.py. Native typed
+adapters are MIT with retained sklearn BSD and NumPy numerical attribution.

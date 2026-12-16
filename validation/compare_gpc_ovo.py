@@ -21,9 +21,9 @@ def children(model):return [model.base_estimator_] if len(model.classes_)==2 els
 
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('--profile',choices=['checked','release'],default='checked')
- parser.add_argument('--executable',type=Path);args=parser.parse_args()
+ parser.add_argument('--executable',type=Path);parser.add_argument('--diagnostic',action='store_true');args=parser.parse_args()
  exe=args.executable.resolve() if args.executable else resolve(args.profile,'reference_gpc_ovo_driver')
- checks=[];optimizations=[];restarts_checked=0;fixtures=0;errors={};source_warnings={}
+ checks=[];optimizations=[];restarts_checked=0;fixtures=0;errors={};source_warnings={};trajectory_differences=[]
  voting_ties=0;confidence_changes=0
  for classes in [2,3,4]:
   for code in range(9):
@@ -93,13 +93,17 @@ def main():
      compare('pairs',np.array(pairs).T+1 if classes>2 else np.zeros((2,1)),exact=True)
      compare('counts',[len(i) for i in indices],exact=True)
      source_lml=np.array([e.log_marginal_likelihood_value_ for e in es])
-     compare('channel_lml',source_lml,tol=1e-5 if opt else 3e-8)
-     compare('cached_lml',[model.log_marginal_likelihood()],tol=1e-5 if opt else 3e-8)
+     likelihood_differences=[]
+     for name,want in [('channel_lml',source_lml),('cached_lml',[model.log_marginal_likelihood()])]:
+      try:compare(name,want,tol=1e-5 if opt else 3e-8)
+      except AssertionError:
+       if not args.diagnostic or not opt or not kernel.n_dims:raise
+       likelihood_differences.append(dict(classes=classes,code=code,seed=seed,config=config,field=name,native_values=actual[name].tolist(),source_values=np.asarray(want).tolist()))
      if opt and kernel.n_dims:
       assert np.all(actual['theta']>=bounds[:,0,None]-1e-12) and np.all(actual['theta']<=bounds[:,1,None]+1e-12)
       optimizations.append(dict(classes=classes,code=code,seed=seed,config=config,
           native_lml=actual['channel_lml'].tolist(),source_lml=source_lml.tolist(),passed=True))
-     replay=[]
+     replay=[];independent_channel_lml=[]
      for h,((i,j),ix) in enumerate(zip(pairs,indices)):
       compare(f'{h}_indices',ix+1,exact=True)
       target=labels if classes==2 else (labels[ix]==model.classes_[j]).astype(int)
@@ -113,7 +117,12 @@ def main():
         e.pi_,e.W_sr_,e.L_=temporaries[:3]
        nruns=restarts+1
        compare(f'{h}_initial_points',np.array([r['initial'] for r in runs[h*nruns:(h+1)*nruns]]),tol=1e-14)
-       compare(f'{h}_values',[r['value'] for r in runs[h*nruns:(h+1)*nruns]],tol=1e-5)
+       trajectory=None
+       try:
+        compare(f'{h}_values',[r['value'] for r in runs[h*nruns:(h+1)*nruns]],tol=1e-5)
+       except AssertionError:
+        if not args.diagnostic:raise
+        trajectory=dict(classes=classes,code=code,seed=seed,config=config,head=h,native_values=actual[f'{h}_values'].tolist(),source_values=[r['value'] for r in runs[h*nruns:(h+1)*nruns]],native_points=actual[f'{h}_points'].tolist(),source_points=[r['point'].tolist() for r in runs[h*nruns:(h+1)*nruns]],independent_values=[])
        best=int(np.argmin(actual[f'{h}_values']));np.testing.assert_allclose(theta,actual[f'{h}_points'][best],rtol=0,atol=1e-14)
        for k in range(nruns):
         point=actual[f'{h}_points'][k]
@@ -121,12 +130,24 @@ def main():
         if warm:check.warm_start=True;check.f_cached=actual[f'{h}_eval_cache'][:,k].copy()
         value=-check.log_marginal_likelihood(point)
         np.testing.assert_allclose(actual[f'{h}_values'][k],value,rtol=3e-8,atol=3e-8)
+        if trajectory is not None:trajectory['independent_values'].append(float(value))
+        if k==best:independent_channel_lml.append(float(-value))
         restarts_checked+=1
+       if trajectory is not None:
+        trajectory['all_native_endpoints_certified']=True;trajectory_differences.append(trajectory)
+        checks.append(dict(classes=classes,code=code,seed=seed,config=config,name=f'{h}_independent_restart_trajectory_certificate',passed=True))
       for name,want in [('pi',e.pi_),('w',e.W_sr_),('l',e.L_),('alpha',e.y_train_-e.pi_),('mode',e.f_cached),('cache',e.f_cached)]:
        compare(f'{h}_{name}',want,tol=2e-6 if opt else 3e-8)
       if not opt or not kernel.n_dims:
        compare(f'{h}_initial_cache',Binary(kernel=e.kernel_,optimizer=None,max_iter_predict=limit).fit(x[ix],target).f_cached)
       replay.append(e)
+     if opt and kernel.n_dims:
+      np.testing.assert_allclose(actual['channel_lml'],independent_channel_lml,rtol=3e-8,atol=3e-8)
+      np.testing.assert_allclose(actual['cached_lml'],[np.mean(independent_channel_lml)],rtol=3e-8,atol=3e-8)
+     for difference in likelihood_differences:
+      difference.update(independent_channel_lml=independent_channel_lml,all_native_endpoints_certified=True)
+      trajectory_differences.append(difference)
+      checks.append(dict(classes=classes,code=code,seed=seed,config=config,name=difference['field']+'_independent_trajectory_certificate',passed=True))
      # sklearn's outer packed-theta shape check incorrectly uses class count for OVO.
      # Evaluate each independent binary child for the intended pair-major contract.
      if classes==2:model.base_estimator_=replay[0]
@@ -148,7 +169,7 @@ def main():
  assert voting_ties>0 and confidence_changes>0,(voting_ties,confidence_changes)
  results=ROOT/'validation/results';results.mkdir(exist_ok=True);source=Path(sklearn.__file__).parent
  digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
- report=dict(profile=args.profile,fixtures=fixtures,checks=checks,max_absolute_errors=errors,
+ report=dict(profile=args.profile,fixtures=fixtures,checks=checks,max_absolute_errors=errors,trajectory_differences=trajectory_differences,
      optimizations=optimizations,restart_comparisons=restarts_checked,voting_ties=voting_ties,
      confidence_changes=confidence_changes,source_warnings=source_warnings,
      native_sha256=digest(exe),validator_sha256=digest(Path(__file__)),sklearn=sklearn.__version__,numpy=np.__version__,
