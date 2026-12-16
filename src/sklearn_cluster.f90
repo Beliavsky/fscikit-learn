@@ -1,4 +1,5 @@
 module sklearn_cluster
+  use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_dbscan,only:dbscan,dbscan_result
   use sklearn_kmeans_core,only:k_means,kmeans_result,kmeans_labels,kmeans_distances,kmeans_inertia
   use sklearn_kmeans_core,only:kmeans_initializer,kmeans_csr_initializer
@@ -63,7 +64,7 @@ module sklearn_cluster
     logical :: leaf=.true.
     type(cf_summary), allocatable :: entries(:)
   end type
-  type :: birch
+  type,extends(dense_transformer) :: birch
     real(dp) :: threshold=.5_dp
     integer :: branching_factor=50,n_clusters=3,n_features_in_=0,n_samples_seen_=0
     logical :: compute_labels=.true.,insufficient_subclusters_=.false.
@@ -73,6 +74,19 @@ module sklearn_cluster
     integer, private :: root=0,first_leaf=0,node_count=0,fitted_branching=0
     real(dp), private :: fitted_threshold=0
   contains
+    procedure::fit_data=>birch_fit_data
+    procedure::map_data=>birch_transform
+    procedure::fit_storage=>birch_fit_storage
+    procedure::fit_map_storage=>birch_fit_map_storage
+    procedure::map_storage=>birch_map_storage
+    procedure::feature_names=>birch_feature_names
+    procedure::get_feature_names_out=>birch_names
+    procedure::bridge_component_labels=>birch_component_labels
+    procedure::bridge_labels=>birch_predict
+    procedure::bridge_reset=>birch_constructor_reset
+    procedure::is_fitted=>birch_is_fitted
+    procedure::bridge_features=>birch_features
+    procedure::bridge_supports=>birch_supports
     procedure,private::fit_dense=>birch_fit,fit_sparse=>birch_fit_sparse
     generic::fit=>fit_dense,fit_sparse
     procedure,private::partial_dense=>birch_partial_fit,partial_sparse=>birch_partial_sparse
@@ -1366,6 +1380,104 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
     call self%fit(x); z=self%transform(x)
+  end function
+
+  ! Birch inherits sklearn ClassNamePrefixFeaturesOutMixin and TransformerMixin.
+  ! Native dense/CSR composition bridges preserve the existing CF implementation.
+  subroutine birch_fit_data(self,x,feature_names)
+    class(birch),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    if(present(feature_names))call require(size(feature_names)==size(x,2),'BIRCH feature name count mismatch')
+    call self%fit(x)
+  end subroutine
+  subroutine birch_fit_storage(self,x,feature_names)
+    class(birch),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    call composition_validate(x)
+    if(present(feature_names))call require(size(feature_names)==x%n_cols(),'BIRCH feature name count mismatch')
+    if(allocated(x%dense))then
+      call self%fit(x%dense)
+    else
+      call self%fit(x%sparse)
+    end if
+  end subroutine
+  function birch_fit_map_storage(self,x,feature_names)result(z)
+    class(birch),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::z
+    call self%fit_storage(x,feature_names);z=self%map_storage(x)
+  end function
+  function birch_map_storage(self,x)result(z)
+    class(birch),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    call composition_validate(x)
+    if(allocated(x%dense))then
+      z%dense=self%transform(x%dense)
+    else
+      z%dense=self%transform(x%sparse)
+    end if
+  end function
+  function birch_component_labels(self,x)result(labels)
+    class(birch),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    integer,allocatable::labels(:)
+    call composition_validate(x)
+    if(allocated(x%dense))then
+      labels=self%predict(x%dense)
+    else
+      labels=self%predict(x%sparse)
+    end if
+  end function
+  subroutine birch_constructor_reset(self)
+    class(birch),intent(inout)::self
+    type(birch)::fresh
+    fresh%threshold=self%threshold;fresh%branching_factor=self%branching_factor
+    fresh%n_clusters=self%n_clusters;fresh%compute_labels=self%compute_labels
+    select type(self)
+    type is(birch);self=fresh
+    class default;call require(.false.,'unsupported BIRCH subclass constructor reset')
+    end select
+  end subroutine
+  logical function birch_is_fitted(self)result(value)
+    class(birch),intent(in)::self
+    value=allocated(self%subcluster_centers_)
+  end function
+  integer function birch_features(self)result(value)
+    class(birch),intent(in)::self
+    value=self%n_features_in_
+  end function
+  logical function birch_supports(self,name)result(value)
+    class(birch),intent(in)::self
+    character(*),intent(in)::name
+    value=.false.
+    select case(name)
+    case('fit','fit_transform','transform','get_feature_names_out','predict','component_predict','fit_predict')
+      value=.true.
+    end select
+  end function
+  function birch_names(self,input_features)result(names)
+    class(birch),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    type(feature_string),allocatable::names(:)
+    integer::i
+    character(32)::suffix
+    call require(self%is_fitted(),'BIRCH is not fitted')
+    if(present(input_features))call require(size(input_features)==self%n_features_in_,'BIRCH input feature name count mismatch')
+    allocate(names(size(self%subcluster_centers_,1)))
+    do i=1,size(names)
+      write(suffix,'(i0)')i-1;names(i)%text='birch'//trim(suffix)
+    end do
+  end function
+  function birch_feature_names(self,input_features)result(names)
+    class(birch),intent(in)::self
+    type(feature_string),optional,intent(in)::input_features(:)
+    type(feature_string),allocatable::names(:)
+    if(present(input_features))call require(size(input_features)==self%n_features_in_,'BIRCH input feature name count mismatch')
+    names=self%get_feature_names_out()
   end function
 
   function birch_center_norms(centers)result(norms)

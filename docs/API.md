@@ -26838,3 +26838,39 @@ connectivity and `metric_function=distance` with real, logical or CSR
 connectivity. Rank-one feature wrappers pass a reshaped column matrix to the
 callback, matching sklearn's linkage_tree input normalization. Existing child
 and parent index conventions are unchanged.
+
+
+### BIRCH transformer and component-prediction graphs
+
+`birch` supports dense and CSR input in Pipeline, nested pipelines,
+ColumnTransformer and weighted FeatureUnion. It can be an intermediate
+distance transformer or a final estimator. Pipeline predict/predict_class
+returns cluster labels; Pipeline fit_predict delegates to BIRCH's fit_predict.
+Its existing requirement `compute_labels=.true.` for fit_predict is retained.
+Fitting and transforming with compute_labels false still permits prediction.
+BIRCH transforms to distances to CF subcluster centers, so output width is the
+number of subclusters, independent of the final global cluster count.
+Generated feature names use `birch0`, `birch1`, ... for that fitted width.
+`get_feature_names_out(input_features)` accepts an optional character array
+used to check input feature count; composition branches apply their prefixes.
+Names require fitting and reflect new subclusters after partial_fit.
+
+Constructor cloning clears the complete CF tree, centers, labels, feature
+count and native sample counter, retaining threshold, branching_factor,
+n_clusters and compute_labels. A cloned estimator starts a fresh stream.
+The original direct dense/CSR fit, partial_fit, predict and transform methods
+retain their implementation. CSR composition uses their row-oriented sparse
+paths and returns a dense distance block without densifying the feature matrix.
+FeatureUnion may combine that block with sparse passthrough and return CSR;
+ColumnTransformer follows its configured sparse_threshold policy.
+
+Typed parameters support threshold, branching_factor, compute_labels and
+n_clusters (a positive integer or param() for None), including nested paths
+such as `birch__threshold`. Integer zero is rejected by the typed setter;
+the direct native field value n_clusters=0 remains the existing None convention.
+Dense bare GridSearchCV/RandomizedSearchCV can refit BIRCH and delegate transform
+and cluster prediction with an explicit custom scorer. Composed supervised
+searches use the downstream estimator's scorer. No default BIRCH score,
+inverse_transform or probability response is provided, matching sklearn 1.6.1.
+Custom global clustering estimators in n_clusters and CSR search input at
+the root search interface remain unimplemented.

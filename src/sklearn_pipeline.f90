@@ -6,7 +6,7 @@ module sklearn_pipeline
   use sklearn_imputer_estimators,only:regressor_predict_distribution
   use sklearn_recursive_bases,only:recursive_importances,recursive_importance_callback
   use sklearn_model_selection_features,only:selector_importance_scores
-  use sklearn_cluster,only:feature_agglomeration
+  use sklearn_cluster,only:feature_agglomeration,birch
   use sklearn_density,only:kernel_density
   use sklearn_tsne,only:tsne
   ! Internal inverse adapters are shared with model-selection delegation.
@@ -812,6 +812,8 @@ contains
       values=real(labels_kmeans_storage(model,x),dp);return
     end if
     select type(model)
+    type is(birch)
+      values=real(model%bridge_component_labels(x),dp);return
     type is(gaussian_mixture)
       call require(allocated(x%dense),'mixture prediction requires dense input');values=real(model%predict(x%dense),dp);return
     type is(bayesian_gaussian_mixture)
@@ -855,6 +857,9 @@ contains
       response%values=reshape(real(labels_kmeans_storage(model,x),dp),[x%n_rows(),1]);response%vector_response=.true.;return
     end if
     select type(model)
+    type is(birch)
+      call require(method=='predict','BIRCH has no requested response')
+      response%values=reshape(real(model%bridge_component_labels(x),dp),[x%n_rows(),1]);response%vector_response=.true.
     class is(rfe)
       response=recursive_response_input(model,x,method)
     type is(gaussian_mixture)
@@ -1591,6 +1596,18 @@ contains
             cycle
           end select
         endif
+        if(i==n.and.present(training_labels))then
+          select type(model=>step%model)
+          type is(birch)
+            call require(.not.present(weights),'BIRCH fit does not accept sample_weight')
+            if(allocated(work%dense))then
+              training_labels=model%fit_predict(work%dense)
+            else
+              training_labels=model%fit_predict(work%sparse)
+            end if
+            cycle
+          end select
+        end if
         if(i==n.and.kmeans_supported(step%model))then
           if(transform_final)then
             discard%dense=fit_map_kmeans_storage(step%model,work,weights)
@@ -2521,6 +2538,7 @@ contains
       else
         select type(model=>self%steps(n)%model)
         type is(pipeline);ok=model%bridge_supports('fit_predict')
+        type is(birch);ok=.true.
         class default;ok=mixture_supported(model).or.kmeans_supported(model).or.transductive_supported(model)
         end select
       end if

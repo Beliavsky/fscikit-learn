@@ -26,8 +26,9 @@ module sklearn_search_adapters
   use sklearn_knn_search,only:set_knn_parameter
   use sklearn_radius_search,only:set_radius_parameter
   use sklearn_density_search,only:set_density_parameter
+  use sklearn_birch_search,only:set_birch_parameter
   use sklearn_agglomeration_search,only:set_agglomeration_parameter
-  use sklearn_cluster,only:agglomerative_clustering,feature_agglomeration
+  use sklearn_cluster,only:agglomerative_clustering,feature_agglomeration,birch
   use sklearn_hdbscan_search,only:set_hdbscan_parameter
   use sklearn_hdbscan,only:hdbscan
   use sklearn_optics_search,only:set_optics_parameter
@@ -384,6 +385,7 @@ contains
     call set_decomposition_parameter(model,name,value,done);if(done)return
     call set_neighbor_graph_parameter(model,name,value,done);if(done)return
     call set_agglomeration_parameter(model,name,value,done);if(done)return
+    call set_birch_parameter(model,name,value,done);if(done)return
     call set_hdbscan_parameter(model,name,value,done);if(done)return
     call set_optics_parameter(model,name,value,done);if(done)return
     call set_dbscan_parameter(model,name,value,done);if(done)return
@@ -1750,6 +1752,7 @@ contains
       y=real(predict_kmeans_model(model,x),dp);return
     end if
     select type(model)
+    type is(birch);y=real(model%predict(x),dp)
     type is(gaussian_mixture);y=real(model%predict(x),dp)
     type is(bayesian_gaussian_mixture);y=real(model%predict(x),dp)
     type is(bagging_regressor);y=model%predict(x)
@@ -1772,6 +1775,7 @@ contains
       y=predict_kmeans_model(model,x);return
     end if
     select type(model)
+    type is(birch);y=model%predict(x)
     type is(gaussian_mixture);y=model%predict(x)
     type is(bayesian_gaussian_mixture);y=model%predict(x)
     type is(bagging_classifier);y=model%predict(x)

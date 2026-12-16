@@ -6034,3 +6034,8 @@ Agglomerative callable distances follow sklearn 1.6.1 cluster/_agglomerative.py,
 metrics/pairwise.py paired_distances and utils/graph.py connectivity completion,
 and SciPy hierarchy linkage (retained BSD notices). Native procedure interfaces,
 typed parameters and sparse callback dispatch are original MIT contributions.
+
+BIRCH transformer graphs, generated feature names and typed constructor search
+follow sklearn 1.6.1 cluster/_birch.py, base.ClassNamePrefixFeaturesOutMixin,
+pipeline.py and compose/_column_transformer.py (retained sklearn BSD notice).
+Native dense/CSR protocol bindings and constructor adapters are MIT work.

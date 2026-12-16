@@ -8,6 +8,46 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+BIRCH now integrates with dense/CSR Pipeline, nested pipelines,
+ColumnTransformer and weighted FeatureUnion (2026-12-15). It acts as a
+subcluster-distance transformer and a component-label predictor, without
+inventing a default score, probability response or inverse transform.
+Pipeline fit_predict delegates to the existing BIRCH compute_labels control.
+Generated birch0, birch1, ... names track the number of fitted CF subclusters,
+independent of the final global cluster count. CSR graph bindings retain
+row-oriented sparse feature processing and dense distance blocks; mixed sparse
+FeatureUnion and ColumnTransformer output policies remain in effect.
+
+Constructor clones clear CF nodes, centers, labels, fitted feature count and
+the native sample counter while retaining threshold, branching_factor,
+n_clusters and compute_labels. Cloned estimators begin a new stream. Typed
+parameters support those controls, including nested paths and None n_clusters;
+integer zero is rejected by typed setters while the existing direct field zero
+remains the native None convention. Bare dense Grid/Randomized searches need an
+explicit scorer and delegate transform and cluster predictions after refit.
+The original dense/CSR tree, insertion and query algorithms are unchanged.
+Custom global clustering estimators and root CSR search input remain gaps.
+No estimator type was added. Sklearn 1.6.1 BSD attribution is retained; native
+protocol bindings and typed constructor adapters remain MIT contributions.
+
+The bounds/FPE-checked fpm consumer passes nine native suites and six matching
+sklearn rejection checks: unfitted names, invalid name count, zero typed
+n_clusters, fresh fit_predict with compute_labels false, unsupported weights
+and a missing default scorer. All 512 raw sklearn graph configurations /
+4,096 result groups pass, covering dense/CSR inputs, labels enabled/disabled,
+None/integer/insufficient global cluster counts, thresholds, branching factors,
+nested graphs, distances, fit_predict/predict, Ridge predictions, generated
+names, sparse output flags and grid/randomized candidates/ranks/selections.
+Labels, names, ranks and storage flags match exactly. Distance tolerances retain
+the established 2e-7 absolute allowance; other numeric comparisons use 3e-8
+absolute and 3e-10 relative tolerances. Retained checks pass 432 transformer
+graphs / 3,456 groups, 237 dense BIRCH groups, 510 CSR BIRCH fixtures / 3,600
+groups using their existing alignment checks, and 128 graph-search configurations
+with identical native/Source numeric output hashes. A 400-by-100000 CSR Pipeline
+fit_transform/predict graph peaks at 16,142,336 bytes, below 128 MiB and a dense
+320,000,000-byte feature matrix. Evidence is in
+validation/results/birch_composition/. The owned temporary build was removed.
+
 AgglomerativeClustering and FeatureAgglomeration now support callable distance
 metrics for single, complete and average linkage (2026-12-15). Unstructured
 fits use a one-matrix callback; structured fits use a two-vector callback for
