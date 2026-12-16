@@ -159,6 +159,7 @@ contains
     fresh%degree=model%degree
     fresh%coef0=model%coef0
     fresh%affinity=model%affinity
+    fresh%affinity_function=>model%affinity_function
     fresh%assign_labels=model%assign_labels
     fresh%eigen_tol=model%eigen_tol
     fresh%eigen_solver=model%eigen_solver

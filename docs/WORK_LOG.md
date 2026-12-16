@@ -28517,3 +28517,32 @@ graph-search configurations. A 128 x 1,000,000 CSR memory check remained below
 owned temporary consumer was removed after input and executable hash checks.
 
 Cleanup: 472 files / 494221555 logical bytes removed from the verified owned build.
+
+## 2026-12-16: SpectralClustering callable affinities and typed searches
+
+Added affinity_function procedure pointers with dense/CSR pairwise-kernel
+construction, Source triangular symmetric evaluation, dense generated-affinity
+solver dispatch and callback-preserving constructor clones (including BIRCH).
+Added typed constructor controls, candidate-specific pairwise tags and direct
+custom-scored fitting for bare and final-Pipeline Grid/Randomized searches.
+Text affinity parameters clear callbacks; callable parameters override stale
+precomputed tags. Documented temporary dense CSR row adapters, callback lifetime,
+quadratic affinity storage and the remaining kernel_params/global-RNG/parallel/
+verbose gaps. Retained sklearn BSD attribution and MIT native adapters.
+
+Validation: nine bounds/FPE-checked native suites and six matching sklearn
+rejections passed. The new 276-case / 1,932-group workflow sweep matches callable
+affinities, all search scores/ranks and all cluster partitions. It retains 69
+strict Source differences on disconnected nearest-neighbor graphs: 21 raw label
+permutations and 48 embedding-Gram differences. The latter have orthonormal
+invariant-subspace certificates with matching Source Ritz spectra; this is not
+raw embedding parity. The eigensolver modules and label-assignment routines are
+verified unchanged from cb09072c. The retained 169-case solver audit records its
+21 existing singular/fallback Source-differing cases, with ordinary fixtures,
+RNG checkpoints and assignment replay checks passing. Retained BIRCH global
+480-case and graph-search 128-case comparisons also passed. A 64 x 200,000 CSR
+callback probe stayed below 64 MiB without a full dense feature table. The owned
+temporary build was removed; evidence is in
+validation/results/spectral_cluster_search/report.json. No estimator was added.
+
+Memory peak: 11911168 bytes. Cleanup removed 473 files / 489983784 logical bytes from the verified owned temporary workspace.

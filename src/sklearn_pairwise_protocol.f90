@@ -2,7 +2,7 @@
 module sklearn_pairwise_protocol
  use sklearn_transformer_protocol,only:dense_transformer
  use sklearn_svm,only:svc,nu_svc,svr,nu_svr
- use sklearn_cluster,only:agglomerative_clustering,affinity_propagation
+ use sklearn_cluster,only:agglomerative_clustering,affinity_propagation,spectral_clustering
  use sklearn_hdbscan,only:hdbscan
  use sklearn_optics,only:optics
  use sklearn_dbscan,only:dbscan
@@ -26,6 +26,7 @@ contains
   type is(nu_svc);value=model%kernel=='precomputed'
   type is(svr);value=model%kernel=='precomputed'
   type is(nu_svr);value=model%kernel=='precomputed'
+  type is(spectral_clustering);value=.not.associated(model%affinity_function).and.any(model%affinity==[character(32)::'precomputed','precomputed_nearest_neighbors'])
   type is(affinity_propagation);value=model%affinity=='precomputed'
   type is(agglomerative_clustering);value=model%metric=='precomputed'.and..not.associated(model%metric_function).and..not.associated(model%metric_matrix_function)
   type is(hdbscan);value=model%metric=='precomputed'.and..not.associated(model%metric_function)

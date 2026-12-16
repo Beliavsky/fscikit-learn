@@ -23,7 +23,7 @@ module sklearn_cluster
   use, intrinsic :: iso_fortran_env, only: real32,int64
   use sklearn_model_distances, only: pairwise_distances
   use sklearn_numeric_extmath,only:row_norms
-  use sklearn_kernel_dispatch,only:kernel_blas_self_product,kernel_blas_inner_product,kernel_blas_dot
+  use sklearn_kernel_dispatch,only:kernel_blas_self_product,kernel_blas_inner_product,kernel_blas_dot,pairwise_kernels
   use sklearn_spectral, only: spectral_affinity_matrix,spectral_eigenvectors,spectral_discretize, &
     spectral_vectors_from_affinity
   use sklearn_spectral_qr,only:spectral_cluster_qr
@@ -42,6 +42,11 @@ module sklearn_cluster
   public :: affinity_propagation_result,mean_shift_result
   public :: feature_agglomeration,feature_pooling
   abstract interface
+    function spectral_affinity_kernel(x,y)result(value)
+      import dp
+      real(dp),intent(in)::x(:),y(:)
+      real(dp)::value
+    end function
     function connectivity_callback(x)result(graph)
       import dp,composition_matrix
       real(dp),intent(in)::x(:,:)
@@ -214,6 +219,7 @@ module sklearn_cluster
     real(dp)::eigen_tol=-1
     character(16)::eigen_solver='dense',eigen_solver_used_=''
     integer::eigen_info_=0
+    procedure(spectral_affinity_kernel),pointer,nopass::affinity_function=>null()
   contains
     procedure :: fit_dense=>spectral_fit,fit_csr=>spectral_fit_csr
     generic :: fit=>fit_dense,fit_csr
@@ -836,16 +842,26 @@ contains
     call check_x(x)
     call require(size(x,1)>=2,'spectral clustering requires at least two samples')
     self%n_features_in_=size(x,2)
-    self%affinity_matrix_=spectral_affinity_matrix(x,self%affinity,self%gamma,self%n_neighbors,self%degree,self%coef0)
-    call spectral_finish(self,any(self%affinity==[character(32)::'nearest_neighbors','precomputed_nearest_neighbors']))
+    if(associated(self%affinity_function))then
+      self%affinity_matrix_=pairwise_kernels(x,metric=self%affinity_function)
+    else
+      self%affinity_matrix_=spectral_affinity_matrix(x,self%affinity,self%gamma,self%n_neighbors,self%degree,self%coef0)
+    end if
+    call spectral_finish(self,.not.associated(self%affinity_function).and.any(self%affinity==[character(32)::'nearest_neighbors','precomputed_nearest_neighbors']))
   end subroutine
   subroutine spectral_fit_csr(self,x)
     class(spectral_clustering),intent(inout)::self
     type(csr_matrix),intent(in)::x
     call spectral_controls(self)
+    call x%validate()
+    call require(x%n_rows>=2.and.x%n_cols>0,'spectral sparse input must have at least two rows and one feature')
     self%n_features_in_=x%n_cols
-    self%affinity_matrix_=spectral_affinity_matrix(x,self%affinity,self%gamma,self%n_neighbors,self%degree,self%coef0)
-    call spectral_finish(self,any(self%affinity==[character(32)::'nearest_neighbors','precomputed_nearest_neighbors','precomputed']))
+    if(associated(self%affinity_function))then
+      self%affinity_matrix_=pairwise_kernels(x,metric=self%affinity_function)
+    else
+      self%affinity_matrix_=spectral_affinity_matrix(x,self%affinity,self%gamma,self%n_neighbors,self%degree,self%coef0)
+    end if
+    call spectral_finish(self,.not.associated(self%affinity_function).and.any(self%affinity==[character(32)::'nearest_neighbors','precomputed_nearest_neighbors','precomputed']))
   end subroutine
   subroutine spectral_controls(self)
     class(spectral_clustering),intent(in)::self
@@ -856,7 +872,7 @@ contains
     call require(self%n_init>0.and.self%n_neighbors>0.and.self%random_state>=0,'invalid spectral integer controls')
     call require(all(ieee_is_finite([self%gamma,self%degree,self%coef0])),'spectral kernel controls must be finite')
     call require(self%gamma>=0.and.self%degree>=0,'spectral gamma and degree must be nonnegative')
-    call require(any(self%affinity==[character(32)::'linear','rbf','poly','polynomial','sigmoid','cosine', &
+    call require(associated(self%affinity_function).or.any(self%affinity==[character(32)::'linear','rbf','poly','polynomial','sigmoid','cosine', &
       'laplacian','chi2','additive_chi2','nearest_neighbors','precomputed','precomputed_nearest_neighbors']), &
       'unknown spectral affinity')
     call require(any(self%assign_labels==[character(20)::'kmeans','cluster_qr','discretize']), &

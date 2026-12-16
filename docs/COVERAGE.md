@@ -8,6 +8,46 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+SpectralClustering now accepts two-row callable affinities on dense and CSR
+features and supports typed bare/final-Pipeline GridSearchCV/RandomizedSearchCV
+(2026-12-16). Callback affinities use the shared pairwise-kernel contract:
+strict-upper-triangle evaluation, symmetric copying and separate diagonal calls.
+CSR callbacks receive temporary dense rows, avoiding a full dense feature table;
+the resulting affinity matrix remains dense and quadratic in sample count.
+Callable-generated affinities take the dense Laplacian path, as in sklearn.
+
+Typed parameters cover n_clusters, n_components/None, n_neighbors, n_init,
+integer random_state, gamma, degree, coef0, assign_labels, affinity strings or
+callbacks, eigen_solver/None and eigen_tol/auto. None maps to the existing
+native component-count sentinel or to ARPACK; typed negative tolerance values
+do not alias auto. Constructor clones retain procedure associations and clear
+learned matrices, embeddings, labels and metadata, including BIRCH global clones.
+Callbacks must remain valid while retained by estimators, pipelines or searches.
+
+Both precomputed affinity modes carry pairwise tags for candidate-specific
+cross-validation slicing. A callable overrides a stale precomputed string tag;
+setting a string clears the callback. Searches require an explicit scorer.
+No query predict, transform, probability or default score is added. Python
+kernel_params dictionaries, global RNG None, n_jobs and verbose remain gaps.
+The existing native dense eigensolver and direct numeric sentinels remain
+identified conveniences; typed None eigen_solver selects sklearn's ARPACK route.
+Integer seed fields remain limited to nonnegative signed 32-bit values.
+
+Validation: nine bounds/FPE-checked native suites and six matching sklearn
+rejections passed. The new 276-case / 1,932-group workflow sweep matches callable
+affinities, all search scores/ranks and all cluster partitions. It retains 69
+strict Source differences on disconnected nearest-neighbor graphs: 21 raw label
+permutations and 48 embedding-Gram differences. The latter have orthonormal
+invariant-subspace certificates with matching Source Ritz spectra; this is not
+raw embedding parity. The eigensolver modules and label-assignment routines are
+verified unchanged from cb09072c. The retained 169-case solver audit records its
+21 existing singular/fallback Source-differing cases, with ordinary fixtures,
+RNG checkpoints and assignment replay checks passing. Retained BIRCH global
+480-case and graph-search 128-case comparisons also passed. A 64 x 200,000 CSR
+callback probe stayed below 64 MiB without a full dense feature table. The owned
+temporary build was removed; evidence is in
+validation/results/spectral_cluster_search/report.json. No estimator was added.
+
 AffinityPropagation now supports final dense/CSR Pipeline fit, fit_predict and
 prediction, nested pipelines, FrozenEstimator prediction, constructor cloning,
 and typed custom-scored GridSearchCV/RandomizedSearchCV (2026-12-16). Typed

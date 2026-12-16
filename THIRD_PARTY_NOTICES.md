@@ -6053,3 +6053,9 @@ AffinityPropagation typed preferences, final pipelines and prediction/search
 bridges follow sklearn 1.6.1 cluster/_affinity_propagation.py, pipeline.py,
 base and model_selection contracts (retained sklearn BSD notice). Native
 constructor, sparse storage and component-response adapters are MIT work.
+
+SpectralClustering callable affinities, typed constructor controls, precomputed
+search slicing and callback-preserving clones follow scikit-learn 1.6.1
+cluster/_spectral.py, metrics/pairwise.py and model_selection/_validation.py.
+The native procedure-pointer interfaces and typed search adapters are MIT work;
+upstream BSD-3-Clause attribution remains in LICENSES/scikit-learn-COPYING.
