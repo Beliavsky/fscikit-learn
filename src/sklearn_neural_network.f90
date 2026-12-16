@@ -114,39 +114,43 @@ contains
     call require(all(ieee_is_finite(x%data)),'MLP CSC input contains NaN or infinity')
     rows=csr_from_csc(x)
   end function
-  subroutine mlpc_fit_csc(self,x,y)
+  subroutine mlpc_fit_csc(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_classifier),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
     type(csr_matrix)::rows
     rows=mlp_csc_rows(x)
-    call mlpc_fit_csr(self,rows,y)
+    call mlpc_fit_csr(self,rows,y,random_state=random_state)
   end subroutine
-  subroutine mlpc_fit_indicator_csc(self,x,y)
+  subroutine mlpc_fit_indicator_csc(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_classifier),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
     type(csr_matrix)::rows
     rows=mlp_csc_rows(x)
-    call mlpc_fit_indicator_csr(self,rows,y)
+    call mlpc_fit_indicator_csr(self,rows,y,random_state=random_state)
   end subroutine
-  subroutine mlpc_partial_vector_csc(self,x,y,classes)
+  subroutine mlpc_partial_vector_csc(self,x,y,classes,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_classifier),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
     integer,optional,intent(in)::classes(:)
     type(csr_matrix)::rows
     rows=mlp_csc_rows(x)
-    call mlpc_partial_vector_csr(self,rows,y,classes)
+    call mlpc_partial_vector_csr(self,rows,y,classes,random_state=random_state)
   end subroutine
-  subroutine mlpc_partial_indicator_csc(self,x,y,classes)
+  subroutine mlpc_partial_indicator_csc(self,x,y,classes,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_classifier),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
     integer,optional,intent(in)::classes(:)
     type(csr_matrix)::rows
     rows=mlp_csc_rows(x)
-    call mlpc_partial_indicator_csr(self,rows,y,classes)
+    call mlpc_partial_indicator_csr(self,rows,y,classes,random_state=random_state)
   end subroutine
   function mlpc_proba_csc(self,x) result(value)
     class(mlp_classifier),intent(in)::self
@@ -196,37 +200,41 @@ contains
     rows=mlp_csc_rows(x)
     value=mlpc_score_indicator_csr(self,rows,y)
   end function
-  subroutine mlpr_fit_csc(self,x,y)
+  subroutine mlpr_fit_csc(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     type(csr_matrix)::rows
     rows=mlp_csc_rows(x)
-    call mlpr_fit_csr(self,rows,y)
+    call mlpr_fit_csr(self,rows,y,random_state=random_state)
   end subroutine
-  subroutine mlpr_fit_matrix_csc(self,x,y)
+  subroutine mlpr_fit_matrix_csc(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     type(csr_matrix)::rows
     rows=mlp_csc_rows(x)
-    call mlpr_fit_matrix_csr(self,rows,y)
+    call mlpr_fit_matrix_csr(self,rows,y,random_state=random_state)
   end subroutine
-  subroutine mlpr_partial_vector_csc(self,x,y)
+  subroutine mlpr_partial_vector_csc(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     type(csr_matrix)::rows
     rows=mlp_csc_rows(x)
-    call mlpr_partial_vector_csr(self,rows,y)
+    call mlpr_partial_vector_csr(self,rows,y,random_state=random_state)
   end subroutine
-  subroutine mlpr_partial_matrix_csc(self,x,y)
+  subroutine mlpr_partial_matrix_csc(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     type(csr_matrix)::rows
     rows=mlp_csc_rows(x)
-    call mlpr_partial_matrix_csr(self,rows,y)
+    call mlpr_partial_matrix_csr(self,rows,y,random_state=random_state)
   end subroutine
   function mlpr_predict_csc(self,x) result(value)
     class(mlp_regressor),intent(in)::self
@@ -344,7 +352,9 @@ contains
     case('identity'); z=1
     end select
   end function
-  subroutine controls(self)
+  subroutine controls(self,borrowed)
+    logical,optional,intent(in)::borrowed
+    logical::external
     class(network_storage), intent(inout) :: self
     call require(all(ieee_is_finite([self%learning_rate_init,self%alpha,self%tol,self%momentum, &
       self%power_t,self%beta_1,self%beta_2,self%epsilon])),'nonfinite MLP controls')
@@ -354,7 +364,8 @@ contains
     call require(ieee_is_finite(self%validation_fraction),'nonfinite MLP validation fraction')
     call require(self%validation_fraction>=0.and.self%validation_fraction<1,'MLP validation fraction must be in [0,1)')
     call require(self%n_iter_no_change>0.and.self%batch_size>=0,'invalid MLP iteration or batch controls')
-    call require(self%random_state>=0,'MLP random_state must be nonnegative')
+    external=.false.;if(present(borrowed))external=borrowed
+    if(.not.external)call require(self%random_state>=0,'MLP random_state must be nonnegative')
     call require(self%momentum>=0.and.self%momentum<=1,'MLP momentum must be in [0,1]')
     call require(self%power_t>=0.and.self%beta_1>=0.and.self%beta_1<1.and. &
       self%beta_2>=0.and.self%beta_2<1.and.self%epsilon>0,'invalid MLP optimizer controls')
@@ -364,20 +375,21 @@ contains
     if(.not.allocated(self%hidden_layer_sizes)) self%hidden_layer_sizes=[100]
     call require(all(self%hidden_layer_sizes>0),'hidden layer sizes must be positive')
   end subroutine
-  subroutine initialize(self,p,outputs,rng)
+  subroutine initialize(self,p,outputs,rng,borrowed)
+    logical,intent(in)::borrowed
     class(network_storage), intent(inout) :: self
     integer, intent(in) :: p,outputs
     integer, allocatable :: sizes(:)
     type(legacy_random_state), intent(inout) :: rng
     integer :: l,inputs,width,i,j
     real(dp) :: bound
-    call controls(self)
+    call controls(self,borrowed)
     sizes=[p,self%hidden_layer_sizes,outputs]
     if(self%solver=='lbfgs'.and.self%optimizer_ready_.and.allocated(self%layers_)) then
       if(.not.allocated(self%optimizer_saved_layers_)) self%optimizer_saved_layers_=self%layers_
     end if
     if(allocated(self%layers_)) deallocate(self%layers_)
-    allocate(self%layers_(size(sizes)-1)); call rng%seed(self%random_state)
+    allocate(self%layers_(size(sizes)-1)); if(.not.borrowed)call rng%seed(self%random_state)
     self%n_features_in_=p;self%n_outputs_=outputs;self%n_layers_=size(sizes);self%t_=0
     self%n_iter_=0;self%n_function_evaluations_=0;self%optimization_message_=''
     if(self%solver/='lbfgs') self%no_improvement_count_=0
@@ -702,20 +714,23 @@ contains
       end do
     end if
   end function
-  subroutine train(self,x,target,classification,incremental,sparse)
+  subroutine train(self,x,target,classification,incremental,sparse,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     type(csr_matrix), optional, intent(in) :: sparse
     class(network_storage), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),target(:,:)
     logical, intent(in) :: classification
     logical, optional, intent(in) :: incremental
     type(activation_buffer), allocatable :: buffers(:)
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),target::local_rng
+    type(legacy_random_state),pointer::rng
     real(dp), allocatable :: gw(:,:),gb(:),prob(:,:),xb(:,:),yb(:,:),xt(:,:),yt(:,:),xval(:,:),yval(:,:)
     integer, allocatable :: order(:),fit_rows(:),batch_rows(:)
     real(dp) :: loss,rate,penalty,accumulated,eps,score
     integer :: it,l,last,n,stale,bs,first,finish,m,i,j,tmp,history_size,epochs,p
     integer(int64) :: step
     logical :: reuse,streaming
+    rng=>local_rng;if(present(random_state))rng=>random_state
     call check_mlp_input(x,sparse,size(target,1)); call check_x(target)
     streaming=.false.;if(present(incremental)) streaming=incremental
     n=size(target,1);p=size(x,2);if(present(sparse)) p=sparse%n_cols
@@ -723,7 +738,7 @@ contains
     reuse=allocated(self%layers_).and.(self%warm_start.or.streaming)
     epochs=self%max_iter;if(streaming) epochs=1
     if(reuse) then
-      call controls(self)
+      call controls(self,present(random_state))
       call require(p==self%n_features_in_,'MLP warm fit feature count mismatch')
       call require(size(self%hidden_layer_sizes)==size(self%layers_)-1,'MLP warm fit layer count mismatch')
       if(self%solver=='lbfgs') then
@@ -732,13 +747,13 @@ contains
         end do
       end if
       call require(size(target,2)==size(self%layers_(size(self%layers_))%bias),'MLP warm fit output count mismatch')
-      call rng%seed(self%random_state)
+      if(.not.present(random_state))call rng%seed(self%random_state)
       self%n_iter_=0;self%n_function_evaluations_=0;self%optimization_message_=''
       if(allocated(self%gradient_)) deallocate(self%gradient_)
       if(allocated(self%previous_parameters_)) deallocate(self%previous_parameters_)
       self%previous_loss_=0
     else
-      call initialize(self,p,size(target,2),rng)
+      call initialize(self,p,size(target,2),rng,present(random_state))
     end if
     last=size(self%layers_)
     self%out_activation_='identity'
@@ -908,7 +923,8 @@ contains
       self%best_layers_alias_=.true.
     end if
   end subroutine
-  subroutine mlpc_fit(self,x,y,sparse)
+  subroutine mlpc_fit(self,x,y,sparse,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     type(csr_matrix), optional, intent(in) :: sparse
     class(mlp_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -937,9 +953,10 @@ contains
         target(i,label_index(self%classes_,y(i)))=1
       end do
     end if
-    call train(self,x,target,.true.,sparse=sparse)
+    call train(self,x,target,.true.,sparse=sparse,random_state=random_state)
   end subroutine
-  subroutine mlpc_fit_indicator(self,x,y,sparse)
+  subroutine mlpc_fit_indicator(self,x,y,sparse,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     type(csr_matrix), optional, intent(in) :: sparse
     class(mlp_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -947,7 +964,7 @@ contains
     integer :: j
     call check_mlp_input(x,sparse,size(y,1));call require(size(y,2)>0,'MLP indicator target width must be positive')
     if(size(y,2)==1) then
-      call mlpc_fit(self,x,y(:,1),sparse);return
+      call mlpc_fit(self,x,y(:,1),sparse,random_state=random_state);return
     end if
     call require(size(unique_labels(reshape(y,[size(y)])))<=2, &
       'MLP indicator targets must have at most two distinct integers')
@@ -958,7 +975,7 @@ contains
       call require(all(self%classes_==[(j-1,j=1,size(y,2))]),'MLP warm fit class set mismatch')
     end if
     self%multilabel_=.true.;self%single_class_=.false.;self%classes_=[(j-1,j=1,size(y,2))]
-    call train(self,x,real(merge(1,0,y/=0),dp),.true.,sparse=sparse)
+    call train(self,x,real(merge(1,0,y/=0),dp),.true.,sparse=sparse,random_state=random_state)
   end subroutine
   function mlpc_predict_indicator(self,x) result(y)
     class(mlp_classifier), intent(in) :: self
@@ -1035,12 +1052,13 @@ contains
     integer, intent(in) :: y(:)
     v=accuracy_score(y,self%predict(x))
   end function
-  subroutine mlpr_fit(self,x,y,sparse)
+  subroutine mlpr_fit(self,x,y,sparse,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     type(csr_matrix), optional, intent(in) :: sparse
     class(mlp_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     self%multilabel_=.false.
-    call train(self,x,reshape(y,[size(y),1]),.false.,sparse=sparse)
+    call train(self,x,reshape(y,[size(y),1]),.false.,sparse=sparse,random_state=random_state)
   end subroutine
   function mlpr_predict(self,x) result(y)
     class(mlp_regressor), intent(in) :: self
@@ -1056,11 +1074,12 @@ contains
     real(dp), intent(in) :: x(:,:),y(:)
     v=mlpr_score_matrix(self,x,reshape(y,[size(y),1]))
   end function
-  subroutine mlpr_fit_matrix(self,x,y,sparse)
+  subroutine mlpr_fit_matrix(self,x,y,sparse,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     type(csr_matrix), optional, intent(in) :: sparse
     class(mlp_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
-    self%multilabel_=.false.;call train(self,x,y,.false.,sparse=sparse)
+    self%multilabel_=.false.;call train(self,x,y,.false.,sparse=sparse,random_state=random_state)
   end subroutine
   function mlpr_predict_matrix(self,x) result(y)
     class(mlp_regressor), intent(in) :: self
@@ -1088,12 +1107,13 @@ contains
     v=v/size(y,2)
   end function
 
-  subroutine partial_classes(self,classes)
+  subroutine partial_classes(self,classes,borrowed)
+    logical,optional,intent(in)::borrowed
     class(mlp_classifier), intent(inout) :: self
     integer, optional, intent(in) :: classes(:)
     integer, allocatable :: declared(:)
     call require(self%solver/='lbfgs','MLP classifier partial_fit requires a stochastic solver')
-    call controls(self)
+    call controls(self,borrowed)
     if(present(classes)) then
       call require(size(classes)>0,'MLP partial_fit classes must be nonempty')
       declared=unique_labels(classes)
@@ -1108,7 +1128,8 @@ contains
     end if
     call require(size(self%classes_)>=1,'MLP partial_fit needs a declared class')
   end subroutine
-  subroutine mlpc_partial_vector(self,x,y,classes,sparse)
+  subroutine mlpc_partial_vector(self,x,y,classes,sparse,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     type(csr_matrix), optional, intent(in) :: sparse
     class(mlp_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -1117,7 +1138,7 @@ contains
     real(dp), allocatable :: target(:,:)
     integer, allocatable :: current(:)
     integer :: i,j
-    call partial_classes(self,classes);call check_mlp_input(x,sparse,size(y))
+    call partial_classes(self,classes,present(random_state));call check_mlp_input(x,sparse,size(y))
     if(allocated(self%layers_)) call require(.not.self%multilabel_,'MLP partial_fit target kind mismatch')
     current=unique_labels(y)
     if(self%warm_start) then
@@ -1139,9 +1160,10 @@ contains
         j=label_index(self%classes_,y(i));target(i,j)=1
       end do
     end if
-    call train(self,x,target,.true.,.true.,sparse)
+    call train(self,x,target,.true.,.true.,sparse,random_state=random_state)
   end subroutine
-  subroutine mlpc_partial_indicator(self,x,y,classes,sparse)
+  subroutine mlpc_partial_indicator(self,x,y,classes,sparse,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     type(csr_matrix), optional, intent(in) :: sparse
     class(mlp_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -1149,9 +1171,9 @@ contains
     integer, optional, intent(in) :: classes(:)
     integer :: j
     if(size(y,2)==1) then
-      call mlpc_partial_vector(self,x,y(:,1),classes,sparse);return
+      call mlpc_partial_vector(self,x,y(:,1),classes,sparse,random_state=random_state);return
     end if
-    call partial_classes(self,classes);call check_mlp_input(x,sparse,size(y,1))
+    call partial_classes(self,classes,present(random_state));call check_mlp_input(x,sparse,size(y,1))
     call require(size(y,2)>0,'MLP indicator target width must be positive')
     call require(size(unique_labels(reshape(y,[size(y)])))<=2, &
       'MLP indicator targets must have at most two distinct integers')
@@ -1163,79 +1185,89 @@ contains
     do j=0,size(y,2)-1
       call require(any(self%classes_==j),'MLP partial_fit contains an undeclared class')
     end do
-    self%multilabel_=.true.;self%single_class_=.false.;call train(self,x,real(merge(1,0,y/=0),dp),.true.,.true.,sparse)
+    self%multilabel_=.true.;self%single_class_=.false.;call train(self,x,real(merge(1,0,y/=0),dp),.true.,.true.,sparse,random_state=random_state)
   end subroutine
-  subroutine mlpr_partial_vector(self,x,y,sparse)
+  subroutine mlpr_partial_vector(self,x,y,sparse,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     type(csr_matrix), optional, intent(in) :: sparse
     class(mlp_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
-    self%multilabel_=.false.;call train(self,x,reshape(y,[size(y),1]),.false.,.true.,sparse)
+    self%multilabel_=.false.;call train(self,x,reshape(y,[size(y),1]),.false.,.true.,sparse,random_state=random_state)
   end subroutine
-  subroutine mlpr_partial_matrix(self,x,y,sparse)
+  subroutine mlpr_partial_matrix(self,x,y,sparse,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     type(csr_matrix), optional, intent(in) :: sparse
     class(mlp_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
-    self%multilabel_=.false.;call train(self,x,y,.false.,.true.,sparse)
+    self%multilabel_=.false.;call train(self,x,y,.false.,.true.,sparse,random_state=random_state)
   end subroutine
 
 
-  subroutine mlpc_fit_csr(self,x,y)
+  subroutine mlpc_fit_csr(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_classifier), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     integer, intent(in) :: y(:)
     real(dp) :: empty(0,0)
-    call mlpc_fit(self,empty,y,sparse=x)
+    call mlpc_fit(self,empty,y,sparse=x,random_state=random_state)
   end subroutine
-  subroutine mlpc_fit_indicator_csr(self,x,y)
+  subroutine mlpc_fit_indicator_csr(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_classifier), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     integer, intent(in) :: y(:,:)
     real(dp) :: empty(0,0)
-    call mlpc_fit_indicator(self,empty,y,sparse=x)
+    call mlpc_fit_indicator(self,empty,y,sparse=x,random_state=random_state)
   end subroutine
-  subroutine mlpr_fit_csr(self,x,y)
+  subroutine mlpr_fit_csr(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_regressor), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     real(dp), intent(in) :: y(:)
     real(dp) :: empty(0,0)
-    call mlpr_fit(self,empty,y,sparse=x)
+    call mlpr_fit(self,empty,y,sparse=x,random_state=random_state)
   end subroutine
-  subroutine mlpr_fit_matrix_csr(self,x,y)
+  subroutine mlpr_fit_matrix_csr(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_regressor), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     real(dp), intent(in) :: y(:,:)
     real(dp) :: empty(0,0)
-    call mlpr_fit_matrix(self,empty,y,sparse=x)
+    call mlpr_fit_matrix(self,empty,y,sparse=x,random_state=random_state)
   end subroutine
-  subroutine mlpc_partial_vector_csr(self,x,y,classes)
+  subroutine mlpc_partial_vector_csr(self,x,y,classes,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_classifier), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     integer, intent(in) :: y(:)
     integer, optional, intent(in) :: classes(:)
     real(dp) :: empty(0,0)
-    call mlpc_partial_vector(self,empty,y,classes,sparse=x)
+    call mlpc_partial_vector(self,empty,y,classes,sparse=x,random_state=random_state)
   end subroutine
-  subroutine mlpc_partial_indicator_csr(self,x,y,classes)
+  subroutine mlpc_partial_indicator_csr(self,x,y,classes,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_classifier), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     integer, intent(in) :: y(:,:)
     integer, optional, intent(in) :: classes(:)
     real(dp) :: empty(0,0)
-    call mlpc_partial_indicator(self,empty,y,classes,sparse=x)
+    call mlpc_partial_indicator(self,empty,y,classes,sparse=x,random_state=random_state)
   end subroutine
-  subroutine mlpr_partial_vector_csr(self,x,y)
+  subroutine mlpr_partial_vector_csr(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_regressor), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     real(dp), intent(in) :: y(:)
     real(dp) :: empty(0,0)
-    call mlpr_partial_vector(self,empty,y,sparse=x)
+    call mlpr_partial_vector(self,empty,y,sparse=x,random_state=random_state)
   end subroutine
-  subroutine mlpr_partial_matrix_csr(self,x,y)
+  subroutine mlpr_partial_matrix_csr(self,x,y,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mlp_regressor), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     real(dp), intent(in) :: y(:,:)
     real(dp) :: empty(0,0)
-    call mlpr_partial_matrix(self,empty,y,sparse=x)
+    call mlpr_partial_matrix(self,empty,y,sparse=x,random_state=random_state)
   end subroutine
   function mlpc_proba_csr(self,x) result(prob)
     class(mlp_classifier), intent(in) :: self

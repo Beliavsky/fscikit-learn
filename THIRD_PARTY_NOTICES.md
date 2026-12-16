@@ -6206,3 +6206,8 @@ adapters are MIT with retained sklearn BSD and NumPy numerical attribution.
 GPR/GPC post-initial-optimization restart-bound validation follows sklearn 1.6.1
 gaussian_process/_gpr.py and _gpc.py. Native sequencing adapters remain MIT with
 the existing sklearn BSD and numerical attribution retained.
+
+MLPClassifier/MLPRegressor borrowed fitting streams follow sklearn 1.6.1
+neural_network/_multilayer_perceptron.py, including initialization, split and
+shuffle state sharing. Native adapters remain MIT with retained sklearn BSD,
+NumPy and optimizer notices.
