@@ -28916,3 +28916,38 @@ Removed only verified owned Temp child fsklearn-nmf-csc-qc850zsf after checking
 every descendant for reparse points: 405 files / 230,174,598 logical bytes, plus
 two owned loose files / 2,439 bytes. Total reclaimed: 230,177,037 bytes. User
 scratch files untouched. All work committed locally; no push requested.
+
+
+## 2026-12-16: MiniBatchNMF CSC fit, streaming and inference
+
+Added native CSC overloads for fit, fit_transform, partial_fit and transform.
+The implementation converts active CSC coordinates to sparse row storage and
+passes an ordered CSC value vector through beta-loss updates and divergence.
+Fit canonicalizes and slices before choosing that vector; partial fits and
+queries retain original stored order, matching sklearn 1.6.1's pairing with
+CSR prediction coordinates. Dense/CSR arithmetic and fitted snapshots remain
+covered by retained comparisons. Caller storage remains unchanged.
+
+The first strict run exposed an empty CSC matrix retaining one inactive data
+value in its reconstruction error. The final divergence now retains that value.
+Near-perfect Frobenius errors also exposed cancellation: 18 fields are accepted
+only with a direct residual below 1e-12 and a squared-error bound of 64 machine
+epsilons times max(1, sum(X**2)); factor/state tolerances were not relaxed.
+
+Validation (gfortran 15.2, bounds/FPE checks, sklearn 1.6.1, SciPy 1.15.3):
+- Nine native suites passed.
+- 580 direct configurations: 433 accepted, 147 matching rejections,
+  16,728 result groups, no unexplained differences.
+- Largest components difference: 4.062e-12; counters and input preservation exact.
+- Retained 260 sparse/boundary configurations and 6,500 dense result groups passed.
+- Retained NMF random-state suite: 656 configurations, 1,968 fits, no differences.
+- CSC 384-by-200000 fit/partial_fit/transform peak working sets:
+  Frobenius 35,495,936 bytes; KL 35,377,152 bytes (128 MiB limit).
+- Standard NMF, shared randomized kernels and initializer verified unchanged
+  against 96a82d18. Attribution appended; project MIT license retained.
+
+Evidence: validation/results/minibatch_csc/report.json and associated reports
+(local ignored output); reproducible build/check/compare helpers committed.
+Owned temporary build fsklearn-minibatch-csc-rb_kuf6f removed after validation:
+474 files / 282,232,721 logical bytes, plus 14,595 loose fixture bytes.
+No user scratch files were read, changed, staged or deleted.

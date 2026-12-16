@@ -6162,3 +6162,8 @@ CSC non-Frobenius MU storage ordering follows sklearn 1.6.1 _special_sparse_dot
 and _multiplicative_update_w/_h: CSC data is zipped with CSR predictions. Native
 optional ordered-data vectors reproduce that version-specific Source behavior
 without changing CSR or dense solver paths. Existing sklearn BSD notice applies.
+
+MiniBatchNMF CSC fit, partial_fit and transform adapters follow sklearn 1.6.1
+decomposition/_nmf.py, including CSC-data/CSR-prediction ordering per batch.
+Native owned conversion and ordered-data propagation are MIT contributions;
+existing sklearn BSD, SciPy compressed storage and NumPy notices remain.

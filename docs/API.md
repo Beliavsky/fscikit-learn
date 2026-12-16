@@ -27351,3 +27351,14 @@ stopping errors and reconstruction_err_. Consequently equivalent CSC and
 CSR inputs can produce different MU factors, matching that sklearn version.
 The compatibility path passes a separate ordered-data vector; it does not
 form a dense design or change dense/CSR solver arithmetic.
+
+
+### MiniBatchNMF CSC inputs
+
+`mini_batch_nmf` accepts `csc_matrix` in `fit`, `fit_transform`, `partial_fit`, and `transform`, alongside its existing dense and CSR methods. CSC inverse transforms remain available. Inputs are preserved; sparse designs are processed without a dense sample-by-feature copy.
+
+The CSC beta-loss path follows scikit-learn 1.6.1, including its observable pairing of CSC stored values with CSR prediction coordinates. Fit canonicalizes before slicing batches, while partial fits and queries retain stored ordering. Consequently non-Frobenius results need not equal results obtained after converting the same CSC matrix to dense or CSR. Fitted beta/gamma/forgetting and transform-iteration snapshots remain in effect for later queries and stream updates.
+
+Finite-value checks cover the complete CSC data buffer. Unsupported non-Frobenius inactive-capacity shapes are rejected rather than read outside active storage. These storage contracts are pinned to the installed sklearn/SciPy versions, not a guarantee for future releases.
+
+Validation: `validation/check_minibatch_csc.py` records 580 direct configurations (433 accepted, 147 matching rejections), 16,728 result groups, 260 retained sparse/boundary configurations, 6,500 retained dense groups, and 656 random-state configurations / 1,968 fits. Eighteen near-zero Frobenius error fields have explicit residual and roundoff-bound certificates; factor/state comparisons retain strict tolerances. Both 384-by-200000 CSC memory cases stayed below 36 MB peak working set. Reports are local under `validation/results/minibatch_csc/`; the checked temporary build is removed on success.

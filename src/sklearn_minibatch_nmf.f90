@@ -2,7 +2,7 @@
 ! Upstream notices: LICENSES/scikit-learn-COPYING, LICENSES/numpy-* and THIRD_PARTY_NOTICES.md.
 module sklearn_minibatch_nmf
   use sklearn_nmf_reconstruction,only:nmf_reconstruct
-  use sklearn_csc,only:csc_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc,csc_from_csr
   use sklearn_common, only: dp,require,check_x
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_randomized_svd_core, only: randomized_svd
@@ -32,13 +32,17 @@ module sklearn_minibatch_nmf
     real(dp), allocatable :: components_(:,:),components_numerator_(:,:),components_denominator_(:,:)
   contains
     procedure,private::fit_dense=>fit,fit_csr=>fit_sparse
-    generic::fit=>fit_dense,fit_csr
+    procedure,private::fit_csc=>fit_csc
+    generic::fit=>fit_dense,fit_csr,fit_csc
     procedure,private::fit_transform_dense=>fit_transform,fit_transform_csr=>fit_transform_sparse
-    generic::fit_transform=>fit_transform_dense,fit_transform_csr
+    procedure,private::fit_transform_csc=>fit_transform_csc
+    generic::fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
     procedure,private::partial_fit_dense=>partial_fit,partial_fit_csr=>partial_fit_sparse
-    generic::partial_fit=>partial_fit_dense,partial_fit_csr
+    procedure,private::partial_fit_csc=>partial_fit_csc
+    generic::partial_fit=>partial_fit_dense,partial_fit_csr,partial_fit_csc
     procedure,private::transform_dense=>transform,transform_csr=>transform_sparse
-    generic::transform=>transform_dense,transform_csr
+    procedure,private::transform_csc=>transform_csc
+    generic::transform=>transform_dense,transform_csr,transform_csc
     procedure,private::inverse_r1=>mini_batch_nmf_inverse_r1
     procedure,private::inverse_r2=>mini_batch_nmf_inverse_r2
     procedure,private::inverse_r3=>mini_batch_nmf_inverse_r3
@@ -60,6 +64,71 @@ module sklearn_minibatch_nmf
     procedure :: get_feature_names_out=>mini_nmf_names
   end type
 contains
+  function mini_csc_rows(x)result(rows)
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    call x%validate()
+    call require(all(ieee_is_finite(x%data)),'MiniBatchNMF CSC data must be finite')
+    rows=csr_from_csc(x)
+  end function
+  function mini_csc_values(x)result(values)
+    type(csr_matrix),intent(in)::x
+    type(csc_matrix)::columns
+    real(dp),allocatable::values(:)
+    columns=csc_from_csr(x);values=columns%data
+  end function
+  subroutine mini_csc_capacity(x,beta,mode)
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::beta
+    integer,intent(in)::mode
+    if(beta/=2.and.size(x%data)/=x%nnz())then
+      call require(mode==2.and.size(x%data)==1.and.x%nnz()==0, &
+        'MiniBatchNMF sparse beta update rejects inactive capacity')
+    end if
+  end subroutine
+  function fit_transform_csc(self,x,w,h)result(codes)
+    class(mini_batch_nmf),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),optional,intent(in)::w(:,:),h(:,:)
+    real(dp),allocatable::codes(:,:)
+    type(csr_matrix)::rows
+    rows=mini_csc_rows(x)
+    call require(all(x%data>=0),'MiniBatchNMF X must be nonnegative')
+    codes=fit_transform_sparse_core(self,rows,w,h,.true.,x%data)
+  end function
+  subroutine fit_csc(self,x,w,h)
+    class(mini_batch_nmf),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),optional,intent(in)::w(:,:),h(:,:)
+    real(dp),allocatable::codes(:,:)
+    codes=fit_transform_csc(self,x,w,h)
+  end subroutine
+  subroutine partial_fit_csc(self,x,w,h)
+    class(mini_batch_nmf),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),optional,intent(in)::w(:,:),h(:,:)
+    type(csr_matrix)::rows
+    real(dp)::beta
+    call controls(self)
+    rows=mini_csc_rows(x);beta=self%beta_loss
+    if(allocated(self%components_))then
+      beta=self%beta_loss_
+    else if(self%init/='custom')then
+      call require(all(x%data>=0),'MiniBatchNMF X must be nonnegative')
+    end if
+    call mini_csc_capacity(x,beta,1)
+    call partial_fit_sparse_core(self,rows,w,h,source_data=x%data)
+  end subroutine
+  function transform_csc(self,x)result(codes)
+    class(mini_batch_nmf),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::codes(:,:)
+    type(csr_matrix)::rows
+    call require(allocated(self%components_),'MiniBatchNMF is not fitted')
+    rows=mini_csc_rows(x)
+    call mini_csc_capacity(x,self%beta_loss_,2)
+    codes=transform_sparse_core(self,rows,source_data=x%data)
+  end function
   function mini_nmf_names(self,input_features)result(names)
     class(mini_batch_nmf),intent(in)::self
     character(*),optional,intent(in)::input_features(:)
@@ -266,14 +335,15 @@ contains
     z%n_rows=last-first+1;z%n_cols=x%n_cols
     z%indptr=x%indptr(first:last+1)-left+1;z%indices=x%indices(left:right);z%data=x%data(left:right)
   end function
-  subroutine sparse_terms(x,w,h,beta,numerator,denominator,hidden)
+  subroutine sparse_terms(x,w,h,beta,numerator,denominator,hidden,source_data)
+    real(dp),optional,intent(in)::source_data(:)
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::w(:,:),h(:,:),beta
     real(dp),allocatable,intent(out)::numerator(:,:),denominator(:,:)
     logical,intent(in)::hidden
     type(csr_matrix)::pattern
     real(dp),allocatable::row(:),column(:)
-    real(dp)::estimate,value
+    real(dp)::estimate,value,datum
     integer::n,p,k,i,j,e
     n=x%n_rows;p=x%n_cols;k=size(h,1)
     if(beta==2)then
@@ -300,16 +370,18 @@ contains
     numerator=0;pattern=sorted_sparse(x,.true.)
     do i=1,n
       do e=x%indptr(i),x%indptr(i+1)-1
+        datum=x%data(e)
+        if(present(source_data))datum=source_data(e)
         ! Source _special_sparse_dot returns sorted CSR, but combines its data
         ! with the ORIGINAL unsorted X.data. Retain that observable ordering.
         j=pattern%indices(e);estimate=sum(w(i,:)*h(:,j))
         if(beta<2)estimate=max(estimate,eps32)
         if(beta==1)then
-          value=x%data(e)/estimate
+          value=datum/estimate
         else if(beta==0)then
-          value=(1/estimate)**2*x%data(e)
+          value=(1/estimate)**2*datum
         else
-          value=estimate**(beta-2)*x%data(e)
+          value=estimate**(beta-2)*datum
         end if
         if(hidden)then
           numerator(:,j)=numerator(:,j)+w(i,:)*value
@@ -339,23 +411,28 @@ contains
       end do
     end if
   end subroutine
-  real(dp)function sparse_divergence(x,w,h,beta)result(value)
+  real(dp)function sparse_divergence(x,w,h,beta,source_data)result(value)
+    real(dp),optional,intent(in)::source_data(:)
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::w(:,:),h(:,:),beta
     type(csr_matrix)::pattern
     real(dp),allocatable::cross(:,:),denominator(:,:),column(:)
-    real(dp)::target,estimate,ratio,total_x,mixed,total_power
+    real(dp)::target,estimate,ratio,total_x,mixed,total_power,norm_x
     integer::i,j,e
     if(beta==2)then
       call sparse_terms(x,w,h,beta,cross,denominator,.true.)
-      value=.5_dp*(sum(x%data**2)+sum(denominator*h)-2*sum(nmf_sparse_cross(x,transpose(h),.false.)*w))
+      norm_x=sum(x%data**2)
+      if(present(source_data))norm_x=sum(source_data**2)
+      value=.5_dp*(norm_x+sum(denominator*h)-2*sum(nmf_sparse_cross(x,transpose(h),.false.)*w))
       return
     end if
     value=0;total_x=0;mixed=0;pattern=sorted_sparse(x,.true.)
     if(beta==0)value=-real(x%n_rows,dp)*x%n_cols
     do i=1,x%n_rows
       do e=x%indptr(i),x%indptr(i+1)-1
-        target=x%data(e);if(target<=eps32)cycle
+        target=x%data(e)
+        if(present(source_data))target=source_data(e)
+        if(target<=eps32)cycle
         j=pattern%indices(e);estimate=max(sum(w(i,:)*h(:,j)),eps32);ratio=target/estimate
         if(beta==1)then
           value=value+target*log(ratio);total_x=total_x+target
@@ -366,6 +443,22 @@ contains
         end if
       end do
     end do
+    if(present(source_data))then
+      if(x%nnz()==0)then
+        do e=1,size(source_data)
+          target=source_data(e)
+          if(target<=eps32)cycle
+          estimate=eps32;ratio=target/estimate
+          if(beta==1)then
+            value=value+target*log(ratio);total_x=total_x+target
+          else if(beta==0)then
+            value=value+ratio-log(ratio)
+          else
+            value=value+target**beta;mixed=mixed+target*estimate**(beta-1)
+          end if
+        end do
+      end if
+    end if
     if(beta==1)then
       value=value+dot_product(sum(w,dim=1),sum(h,dim=2))-total_x
     else if(beta/=0)then
@@ -380,7 +473,8 @@ contains
       value=(value-beta*mixed+(beta-1)*total_power)/(beta*(beta-1))
     end if
   end function
-  function solve_w_sparse(self,x,h,limit)result(w)
+  function solve_w_sparse(self,x,h,limit,source_data)result(w)
+    real(dp),optional,intent(in)::source_data(:)
     class(mini_batch_nmf),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::h(:,:)
@@ -389,14 +483,15 @@ contains
     integer::i
     allocate(w(x%n_rows,size(h,1)));w=sqrt(sum(x%data)/(real(x%n_rows,dp)*x%n_cols)/self%n_components_);old=w
     do i=1,limit
-      call update_w(self,w=w,h=h,sparse=x)
+      call update_w(self,w=w,h=h,sparse=x,source_data=source_data)
       ! scipy.linalg.norm checks finite values even when tol == 0.
       call require(all(ieee_is_finite(w)).and.all(ieee_is_finite(old)),'MiniBatchNMF coefficient motion must be finite')
       if(small_motion(w,old,self%tol))exit
       old=w
     end do
   end function
-  real(dp)function step_sparse(self,x,w,h,restart)result(cost)
+  real(dp)function step_sparse(self,x,w,h,restart,source_data)result(cost)
+    real(dp),optional,intent(in)::source_data(:)
     class(mini_batch_nmf),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(inout)::w(:,:),h(:,:)
@@ -404,16 +499,16 @@ contains
     real(dp),allocatable::working(:,:),numerator(:,:),denominator(:,:),power_h(:,:)
     real(dp)::l1w,l2w,l1h,l2h
     if(restart)then
-      working=solve_w_sparse(self,x,h,self%fresh_restarts_max_iter)
+      working=solve_w_sparse(self,x,h,self%fresh_restarts_max_iter,source_data)
     else
-      working=w;call update_w(self,w=working,h=h,sparse=x)
+      working=w;call update_w(self,w=working,h=h,sparse=x,source_data=source_data)
     end if
     if(self%beta_loss_<1)where(working<epsilon(1._dp))working=0
     if(.not.restart)w=working
     call regularization(self,x%n_rows,x%n_cols,l1w,l2w,l1h,l2h)
-    cost=(sparse_divergence(x,working,h,self%beta_loss_)+l1w*sum(working)+l1h*sum(h)+ &
+    cost=(sparse_divergence(x,working,h,self%beta_loss_,source_data)+l1w*sum(working)+l1h*sum(h)+ &
       l2w*sum(working**2)+l2h*sum(h**2))/x%n_rows
-    call weights(self,w=working,h=h,numerator=numerator,denominator=denominator,hidden=.true.,sparse=x)
+    call weights(self,w=working,h=h,numerator=numerator,denominator=denominator,hidden=.true.,sparse=x,source_data=source_data)
     power_h=h;if(self%gamma_/=1)power_h=power_h**(1/self%gamma_)
     self%components_numerator_=self%rho_*self%components_numerator_+numerator*power_h
     self%components_denominator_=self%rho_*self%components_denominator_+denominator
@@ -436,7 +531,8 @@ contains
       call ieee_set_flag(ieee_all(i),raised(i));call ieee_set_halting_mode(ieee_all(i),halting(i))
     end do
   end subroutine
-  subroutine weights(self,x,w,h,numerator,denominator,hidden,sparse)
+  subroutine weights(self,x,w,h,numerator,denominator,hidden,sparse,source_data)
+    real(dp),optional,intent(in)::source_data(:)
     class(mini_batch_nmf), intent(in) :: self
     real(dp),optional,intent(in)::x(:,:)
     type(csr_matrix),optional,intent(in)::sparse
@@ -454,7 +550,7 @@ contains
     k=size(h,1); beta=self%beta_loss_
     call regularization(self,n,p,l1w,l2w,l1h,l2h)
     if(present(sparse))then
-      call sparse_terms(sparse,w,h,beta,numerator,denominator,hidden)
+      call sparse_terms(sparse,w,h,beta,numerator,denominator,hidden,source_data)
     else if(beta==2) then
       if(hidden) then
         numerator=matmul(transpose(w),x)
@@ -503,14 +599,15 @@ contains
     end if
     where(denominator==0) denominator=eps32
   end subroutine
-  subroutine update_w(self,x,w,h,sparse)
+  subroutine update_w(self,x,w,h,sparse,source_data)
+    real(dp),optional,intent(in)::source_data(:)
     class(mini_batch_nmf), intent(in) :: self
     real(dp),optional,intent(in)::x(:,:)
     type(csr_matrix),optional,intent(in)::sparse
     real(dp), intent(in) :: h(:,:)
     real(dp), intent(inout) :: w(:,:)
     real(dp), allocatable :: numerator(:,:),denominator(:,:),delta(:,:)
-    call weights(self,x,w,h,numerator,denominator,.false.,sparse); delta=numerator/denominator
+    call weights(self,x,w,h,numerator,denominator,.false.,sparse,source_data); delta=numerator/denominator
     if(self%gamma_/=1) delta=delta**self%gamma_
     w=w*delta
   end subroutine
@@ -706,13 +803,23 @@ contains
     codes=solve_w(self,x,self%components_,self%transform_max_iter_)
     call nmf_restore_ieee(halting,raised)
   end function
-  function fit_transform_sparse(self,x,w,h)result(codes)
+  function fit_transform_sparse(self,x,w,h) result(codes)
+    class(mini_batch_nmf),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::w(:,:),h(:,:)
+    real(dp),allocatable::codes(:,:)
+    codes=fit_transform_sparse_core(self,x,w,h,.false.)
+  end function
+  function fit_transform_sparse_core(self,x,w,h,csc_input,csc_original)result(codes)
+    real(dp),optional,intent(in)::csc_original(:)
+    logical,intent(in)::csc_input
     class(mini_batch_nmf),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::w(:,:),h(:,:)
     real(dp),allocatable::codes(:,:),dictionary(:,:),old(:,:)
     type(csr_matrix)::prepared,batch
     real(dp)::cost,value
+    real(dp),allocatable::source_data(:)
     integer::n,batches,first,last
     integer(int64)::iteration,total
     logical::halting(size(ieee_all)),raised(size(ieee_all))
@@ -726,7 +833,8 @@ contains
     n=x%n_rows;batches=(n-1)/self%batch_size_+1;total=int(self%max_iter,int64)*batches;first=1;self%n_steps_=0
     do iteration=0_int64,total-1
       last=first+min(self%batch_size_,n-first+1)-1;batch=sparse_batch(prepared,first,last)
-      cost=step_sparse(self,batch,codes(first:last,:),dictionary,self%fresh_restarts);self%n_steps_=iteration+1
+      if(csc_input)source_data=mini_csc_values(batch)
+      cost=step_sparse(self,batch,codes(first:last,:),dictionary,self%fresh_restarts,source_data);self%n_steps_=iteration+1
       if(iteration>0)call require(all(ieee_is_finite(dictionary)).and.all(ieee_is_finite(old)), &
         'MiniBatchNMF component motion must be finite')
       if(converged(self,cost,dictionary,old,n,last-first+1,iteration))exit
@@ -737,9 +845,14 @@ contains
         first=last+1
       end if
     end do
-    if(self%fresh_restarts)codes=solve_w_sparse(self,prepared,dictionary,self%transform_max_iter_)
+    if(csc_input)then
+      source_data=mini_csc_values(prepared)
+      ! SciPy retains inactive values for an empty CSC matrix at X.min().
+      if(prepared%nnz()==0.and.present(csc_original))source_data=csc_original
+    end if
+    if(self%fresh_restarts)codes=solve_w_sparse(self,prepared,dictionary,self%transform_max_iter_,source_data)
     self%components_=dictionary;self%n_iter_=(self%n_steps_+batches-1)/batches
-    value=sparse_divergence(prepared,codes,dictionary,self%beta_loss_)
+    value=sparse_divergence(prepared,codes,dictionary,self%beta_loss_,source_data)
     if(self%beta_loss_/=2.and.value<0)value=0
     self%reconstruction_err_=sqrt(2*value)
     call nmf_restore_ieee(halting,raised)
@@ -752,6 +865,13 @@ contains
     codes=self%fit_transform(x,w,h)
   end subroutine
   subroutine partial_fit_sparse(self,x,w,h)
+    class(mini_batch_nmf),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::w(:,:),h(:,:)
+    call partial_fit_sparse_core(self,x,w,h)
+  end subroutine
+  subroutine partial_fit_sparse_core(self,x,w,h,source_data)
+    real(dp),optional,intent(in)::source_data(:)
     class(mini_batch_nmf),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::w(:,:),h(:,:)
@@ -776,11 +896,18 @@ contains
     if(allocated(codes))deallocate(codes)
     allocate(codes(0,0))
     call require(self%n_steps_<huge(self%n_steps_),'MiniBatchNMF step counter capacity exceeded')
-    cost=step_sparse(self,prepared,codes,dictionary,.true.)
+    cost=step_sparse(self,prepared,codes,dictionary,.true.,source_data)
     self%components_=dictionary;self%n_steps_=self%n_steps_+1
     call nmf_restore_ieee(halting,raised)
   end subroutine
-  function transform_sparse(self,x)result(codes)
+  function transform_sparse(self,x) result(codes)
+    class(mini_batch_nmf),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::codes(:,:)
+    codes=transform_sparse_core(self,x)
+  end function
+  function transform_sparse_core(self,x,source_data)result(codes)
+    real(dp),optional,intent(in)::source_data(:)
     class(mini_batch_nmf),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::codes(:,:)
@@ -790,7 +917,7 @@ contains
     call require(x%n_cols==self%n_features_in_,'MiniBatchNMF feature count mismatch')
     prepared=prepare_sparse(x,self%beta_loss_,2,.false.)
     call nmf_suspend_ieee(halting,raised)
-    codes=solve_w_sparse(self,prepared,self%components_,self%transform_max_iter_)
+    codes=solve_w_sparse(self,prepared,self%components_,self%transform_max_iter_,source_data)
     call nmf_restore_ieee(halting,raised)
   end function
   function mini_batch_nmf_inverse_r1(self,codes)result(x)
