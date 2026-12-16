@@ -29087,3 +29087,59 @@ Owned workspace fsklearn-online-dictionary-streams-5ikegbgn removed: 509 files /
 425,019,174 logical bytes plus 2,589,513 loose fixture bytes.
 MIT project license and upstream BSD attribution retained.
 User scratch files were not read, changed, staged or deleted.
+
+
+## 2026-12-16: LatentDirichletAllocation CSC and retained random streams
+
+Added CSC fit, fit_transform, partial_fit, transform, score and perplexity
+methods through active-prefix CSR conversion. This matches Source conversion
+before finite/nonnegative validation: inactive CSC NaN/Inf/negative capacity
+is ignored computationally, and caller storage remains unchanged. Dense/CSR
+and CSC fitting accept borrowed legacy_random_state streams; subsequent partial
+fits retain their fitted stream, including calls without an argument and calls
+with a replacement argument. Full fits select a new stream or integer seed.
+Caller TARGET/lifetime rules are documented; the estimator does not own the
+stream, and native assignment shares a borrowed reference. Queries do not draw.
+
+The direct sweep exposed Source perplexity's validate_data(reset=True) behavior.
+Perplexity now updates n_features_in_ while retaining the component vocabulary.
+It accepts narrower matrices and wider matrices with no out-of-range stored or
+observed terms. Dense bound iteration follows supplied columns, while the word
+prior still uses the fitted vocabulary. Observed word IDs are checked before
+indexing to produce controlled errors. Perplexity now requires a mutable native
+estimator. Source partial_fit separately requires the original component width;
+that constraint is retained. Tests cover inference after metadata reset, partial
+rejections and metadata restoration before updates. An initial overly broad
+partial-fit correction was removed after inspecting Source's explicit width
+check; final validation uses the corrected constraint throughout.
+
+Checked gfortran 15.2 fpm consumer, bounds/IEEE traps enabled, versus installed
+sklearn 1.6.1 / SciPy 1.15.3 / NumPy 2.2.6 primary sources:
+- Seven native suites and a new negative-integer-seed rejection guard passed.
+- 455 direct configurations: 370 accepted, 85 matching Source rejections,
+  46,017 result groups; no numerical exceptions or unexplained differences.
+- Both streams' sampled normal/uniform/uint32 tails exact. Metadata, priors
+  and input preservation exact. Largest components difference 3.781e-12;
+  returned-value difference 1.464e-11; bound difference 4.619e-14.
+- Both learning methods, all three layouts and mixed sequences, raw/normalized
+  transforms, score, both perplexity modes, full/partial fits, duplicates,
+  explicit zeros, reversed storage, cached Gaussians, full uint32 seeds,
+  constructor-stream changes and argument-free partial fits are represented.
+- Retained raw CSR: 72 sequences / 4,212 groups passed.
+- Retained dense and CSR oracles: 6,734 groups each passed under their existing
+  rules, retaining 55 zero-word corrections and 26 Source-roundoff records per
+  layout. Nine retained CSR guards and its memory test passed.
+- Existing gamma, EM and inference equations verified against ddd5bb5f after
+  accounting for RNG forwarding, metadata validation, fitted-width checks and
+  the explicit dense-bound input-range correction.
+- CSC 2048-by-50000 fit/partial-fit/query peak: 14,561,280 bytes, below 128 MiB;
+  equivalent dense design: 819,200,000 bytes. Retained CSR peak: 14,716,928 bytes.
+
+Reproduce with build_lda_csc_streams.py and check_lda_csc_streams.py; compare
+helper and public native driver/test committed. Local ignored evidence is under
+validation/results/lda_csc_streams/. All 20 output evidence hashes and frozen
+validator inputs were rechecked. Owned temporary workspace
+fsklearn-lda-csc-streams-mw4m74jj was reused for corrections, then removed:
+446 files / 251,835,179 logical bytes plus 185 loose fixture bytes.
+MIT project license and upstream BSD/NumPy attribution retained.
+User scratch files were not read, changed, staged or deleted.

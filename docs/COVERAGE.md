@@ -8,6 +8,8 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+LatentDirichletAllocation now accepts CSC fit/partial-fit/transform/score/perplexity inputs and borrowed streams across dense/CSR/CSC fitting. Partial fits retain the fitted stream; queries consume no draws. CSC conversion follows active-prefix CSR validation and retains caller storage. EM equations are retained; perplexity metadata resets and dense bound iteration now follow sklearn, while partial fits still require the fitted vocabulary width. TARGET/lifetime and single-worker limitations are documented in API.md.
+
 MiniBatchDictionaryLearning, MiniBatchSparsePCA and dict_learning_online now support borrowed random streams. Dictionary partial fits retain the initial stream reference; full fits can rebind it. MiniBatchSparsePCA forwards the online callback contract. Caller TARGET/lifetime requirements are documented in API.md.
 
 DictionaryLearning, SparsePCA and the batch dict_learning function now accept borrowed legacy_random_state streams. Unused-atom replacement consumes the caller stream; repeated fits continue it. Integer-seed calls remain available; native initializer buffers retain value ownership. Mini-batch dictionary stream support remains a separate gap.

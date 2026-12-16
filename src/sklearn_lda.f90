@@ -4,6 +4,7 @@
 module sklearn_lda
   use sklearn_common, only: dp,require,check_x,logsumexp
   use sklearn_sparse, only: csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_legacy_rng, only: legacy_random_state
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_positive_inf,ieee_quiet_nan
@@ -21,28 +22,88 @@ module sklearn_lda
     character(8) :: learning_method='batch'
     real(dp), allocatable :: components_(:,:),exp_dirichlet_component_(:,:)
     type(legacy_random_state), private :: rng
+    type(legacy_random_state),pointer,private::borrowed_rng=>null()
   contains
     procedure, private :: fit_dense => fit
     procedure, private :: fit_sparse
-    generic :: fit => fit_dense, fit_sparse
+    procedure,private::fit_csc
+    generic :: fit => fit_dense, fit_sparse, fit_csc
     procedure, private :: partial_fit_dense => partial_fit
     procedure, private :: partial_fit_sparse
-    generic :: partial_fit => partial_fit_dense, partial_fit_sparse
+    procedure,private::partial_fit_csc
+    generic :: partial_fit => partial_fit_dense, partial_fit_sparse, partial_fit_csc
     procedure, private :: transform_dense => transform
     procedure, private :: transform_sparse
-    generic :: transform => transform_dense, transform_sparse
+    procedure,private::transform_csc
+    generic :: transform => transform_dense, transform_sparse, transform_csc
     procedure, private :: fit_transform_dense => fit_transform
     procedure, private :: fit_transform_sparse
-    generic :: fit_transform => fit_transform_dense, fit_transform_sparse
+    procedure,private::fit_transform_csc
+    generic :: fit_transform => fit_transform_dense, fit_transform_sparse, fit_transform_csc
     procedure, private :: score_dense => score
     procedure, private :: score_sparse
-    generic :: score => score_dense, score_sparse
+    procedure,private::score_csc
+    generic :: score => score_dense, score_sparse, score_csc
     procedure, private :: perplexity_dense => perplexity
     procedure, private :: perplexity_sparse
-    generic :: perplexity => perplexity_dense, perplexity_sparse
+    procedure,private::perplexity_csc
+    generic :: perplexity => perplexity_dense, perplexity_sparse, perplexity_csc
     procedure :: get_feature_names_out=>lda_names
   end type
 contains
+  function lda_csc_rows(x)result(rows)
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    ! Source converts to CSR before its finite/nonnegative checks.
+    rows=csr_from_csc(x)
+  end function
+  subroutine fit_csc(self,x,random_state)
+    class(latent_dirichlet_allocation),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(csr_matrix)::rows
+    rows=lda_csc_rows(x);call self%fit(rows,random_state)
+  end subroutine
+  subroutine partial_fit_csc(self,x,random_state)
+    class(latent_dirichlet_allocation),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(csr_matrix)::rows
+    rows=lda_csc_rows(x);call self%partial_fit(rows,random_state)
+  end subroutine
+  function fit_transform_csc(self,x,normalize,random_state)result(docs)
+    class(latent_dirichlet_allocation),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    logical,optional,intent(in)::normalize
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(csr_matrix)::rows
+    real(dp),allocatable::docs(:,:)
+    rows=lda_csc_rows(x);docs=self%fit_transform(rows,normalize,random_state)
+  end function
+  function transform_csc(self,x,normalize)result(docs)
+    class(latent_dirichlet_allocation),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    logical,optional,intent(in)::normalize
+    type(csr_matrix)::rows
+    real(dp),allocatable::docs(:,:)
+    call require(allocated(self%components_),'LDA is not fitted')
+    rows=lda_csc_rows(x);docs=self%transform(rows,normalize)
+  end function
+  real(dp)function score_csc(self,x)result(value)
+    class(latent_dirichlet_allocation),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    call require(allocated(self%components_),'LDA is not fitted')
+    rows=lda_csc_rows(x);value=self%score(rows)
+  end function
+  real(dp)function perplexity_csc(self,x,sub_sampling)result(value)
+    class(latent_dirichlet_allocation),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    logical,optional,intent(in)::sub_sampling
+    type(csr_matrix)::rows
+    call require(allocated(self%components_),'LDA is not fitted')
+    rows=lda_csc_rows(x);value=self%perplexity(rows,sub_sampling)
+  end function
   function lda_names(self,input_features)result(names)
     class(latent_dirichlet_allocation),intent(in)::self
     character(*),optional,intent(in)::input_features(:)
@@ -50,12 +111,13 @@ contains
     call require(allocated(self%components_),'latentdirichletallocation has no fitted components/dictionary')
     names=component_feature_names('latentdirichletallocation',self%n_features_in_,size(self%components_,1),input_features)
   end function
-  subroutine controls(self)
+  subroutine controls(self,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(latent_dirichlet_allocation), intent(in) :: self
     call require(self%n_components>=1,'LDA n_components must be positive')
     call require(self%batch_size>=1,'LDA batch_size must be positive')
     call require(self%max_iter>=0.and.self%max_doc_update_iter>=0,'LDA iteration limits must be nonnegative')
-    call require(self%random_state>=0,'LDA random_state must be nonnegative')
+    if(.not.present(random_state).and..not.associated(self%borrowed_rng))call require(self%random_state>=0,'LDA random_state must be nonnegative')
     call require(self%learning_method=='batch'.or.self%learning_method=='online','unknown LDA learning_method')
     call require(ieee_is_finite(self%doc_topic_prior).and.ieee_is_finite(self%topic_word_prior).and. &
       ieee_is_finite(self%learning_decay).and.ieee_is_finite(self%learning_offset).and. &
@@ -82,6 +144,7 @@ contains
     call data_check(x)
     call require(size(x,2)==self%n_features_in_,'LDA feature count mismatch')
     call require(self%n_components==size(self%components_,1),'LDA n_components changed; use fit to reset')
+    call word_width_check(self,x=x)
   end subroutine
   subroutine sparse_check(x)
     type(csr_matrix), intent(in) :: x
@@ -97,6 +160,42 @@ contains
     call sparse_check(x)
     call require(x%n_cols==self%n_features_in_,'LDA feature count mismatch')
     call require(self%n_components==size(self%components_,1),'LDA n_components changed; use fit to reset')
+    call word_width_check(self,sparse=x)
+  end subroutine
+  subroutine word_width_check(self,x,sparse)
+    class(latent_dirichlet_allocation),intent(in)::self
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix),optional,intent(in)::sparse
+    integer::width
+    width=size(self%components_,2)
+    if(present(sparse))then
+      call require(all(sparse%indices(:sparse%nnz())<=width),'LDA observed word index exceeds fitted vocabulary')
+    else if(size(x,2)>width)then
+      call require(all(x(:,width+1:)==0),'LDA observed word index exceeds fitted vocabulary')
+    end if
+  end subroutine
+  subroutine perplexity_data(self,x)
+    class(latent_dirichlet_allocation),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    call require(allocated(self%components_),'LDA is not fitted')
+    call check_x(x)
+    ! Source perplexity uses validate_data(reset=True), unlike transform/score.
+    self%n_features_in_=size(x,2)
+    call require(all(x>=0),'LDA X must be nonnegative')
+    call require(self%n_components==size(self%components_,1),'LDA n_components changed; use fit to reset')
+    call word_width_check(self,x=x)
+  end subroutine
+  subroutine perplexity_sparse_data(self,x)
+    class(latent_dirichlet_allocation),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    call require(allocated(self%components_),'LDA is not fitted')
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'LDA X must have samples and features')
+    call require(all(ieee_is_finite(x%data)),'LDA X must be finite')
+    self%n_features_in_=x%n_cols
+    call require(all(x%data>=0),'LDA X must be nonnegative')
+    call require(self%n_components==size(self%components_,1),'LDA n_components changed; use fit to reset')
+    call word_width_check(self,sparse=x)
   end subroutine
   function sparse_rows(x,first,last) result(batch)
     type(csr_matrix), intent(in) :: x
@@ -152,11 +251,18 @@ contains
     end do
     value=.01_dp*(b*v)
   end function
-  subroutine initialize(self,p)
+  subroutine initialize(self,p,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(latent_dirichlet_allocation), intent(inout) :: self
     integer, intent(in) :: p
+    type(legacy_random_state)::active
     integer :: i,j
-    call self%rng%seed(self%random_state)
+    nullify(self%borrowed_rng)
+    if(present(random_state))then
+      self%borrowed_rng=>random_state;active=random_state
+    else
+      call self%rng%seed(self%random_state);active=self%rng
+    end if
     self%n_features_in_=p; self%n_iter_=0; self%n_batch_iter_=1
     self%bound_=ieee_value(0._dp,ieee_quiet_nan)
     self%doc_topic_prior_=self%doc_topic_prior
@@ -166,9 +272,14 @@ contains
     self%components_=spread(spread(0._dp,1,self%n_components),2,p)
     do i=1,self%n_components
       do j=1,p
-        self%components_(i,j)=gamma100(self%rng)
+        self%components_(i,j)=gamma100(active)
       end do
     end do
+    if(associated(self%borrowed_rng))then
+      self%borrowed_rng=active
+    else
+      self%rng=active
+    end if
     self%exp_dirichlet_component_=exp_expectation(self%components_)
   end subroutine
   subroutine e_step(self,x,docs,statistics,rng,sparse)
@@ -248,7 +359,17 @@ contains
     else
       n=size(x,1)
     end if
-    rng=self%rng; call e_step(self,x,docs,statistics,rng,sparse); self%rng=rng
+    if(associated(self%borrowed_rng))then
+      rng=self%borrowed_rng
+    else
+      rng=self%rng
+    end if
+    call e_step(self,x,docs,statistics,rng,sparse)
+    if(associated(self%borrowed_rng))then
+      self%borrowed_rng=rng
+    else
+      self%rng=rng
+    end if
     if(batch_update) then
       self%components_=self%topic_word_prior_+statistics
     else
@@ -272,13 +393,14 @@ contains
       first=last+1
     end do
   end subroutine
-  subroutine fit(self,x)
+  subroutine fit(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(latent_dirichlet_allocation), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp) :: current,previous
     logical :: evaluated
     integer :: i
-    call controls(self); call data_check(x); call initialize(self,size(x,2))
+    call controls(self,random_state); call data_check(x); call initialize(self,size(x,2),random_state)
     evaluated=.false.; previous=0
     do i=1,self%max_iter
       if(self%learning_method=='online') then
@@ -304,15 +426,18 @@ contains
     end do
     self%bound_=self%perplexity(x)
   end subroutine
-  subroutine partial_fit(self,x)
+  subroutine partial_fit(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(latent_dirichlet_allocation), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
-    call controls(self); call data_check(x)
+    call controls(self,random_state); call data_check(x)
     if(.not.allocated(self%components_)) then
-      call initialize(self,size(x,2))
+      call initialize(self,size(x,2),random_state)
     else
       call query(self,x)
     end if
+    call require(size(x,2)==size(self%components_,2),'LDA partial_fit feature count differs from fitted vocabulary')
+    call word_width_check(self,x=x)
     call chunks(self,x,self%total_samples)
   end subroutine
   function transform(self,x,normalize) result(docs)
@@ -331,12 +456,13 @@ contains
       end do
     end if
   end function
-  function fit_transform(self,x,normalize) result(docs)
+  function fit_transform(self,x,normalize,random_state) result(docs)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(latent_dirichlet_allocation), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     logical, optional, intent(in) :: normalize
     real(dp), allocatable :: docs(:,:)
-    call self%fit(x); docs=self%transform(x,normalize)
+    call self%fit(x,random_state); docs=self%transform(x,normalize)
   end function
   elemental real(dp) function gamma_psi_remainder(x) result(value)
     real(dp), intent(in) :: x
@@ -387,7 +513,7 @@ contains
           value=value+sparse%data(k)*logsumexp(log_docs(i,:)+log_topics(:,j))
         end do
       else
-        do j=1,p
+        do j=1,size(x,2)
           if(x(i,j)==0) cycle
           value=value+x(i,j)*logsumexp(log_docs(i,:)+log_topics(:,j))
         end do
@@ -405,13 +531,13 @@ contains
     value=approx_bound(self,x,docs,.false.)
   end function
   real(dp) function perplexity(self,x,sub_sampling) result(value)
-    class(latent_dirichlet_allocation), intent(in) :: self
+    class(latent_dirichlet_allocation), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     logical, optional, intent(in) :: sub_sampling
     real(dp), allocatable :: docs(:,:)
     real(dp) :: bound,words,exponent
     logical :: subsample
-    call query(self,x); subsample=.false.
+    call perplexity_data(self,x); subsample=.false.
     if(present(sub_sampling)) subsample=sub_sampling
     call e_step(self,x,docs); bound=approx_bound(self,x,docs,subsample); words=sum(x)
     if(subsample) words=words*(self%total_samples/size(x,1))
@@ -445,13 +571,14 @@ contains
       first=last+1
     end do
   end subroutine
-  subroutine fit_sparse(self,x)
+  subroutine fit_sparse(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(latent_dirichlet_allocation), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     real(dp) :: current,previous
     logical :: evaluated
     integer :: i
-    call controls(self); call sparse_check(x); call initialize(self,x%n_cols)
+    call controls(self,random_state); call sparse_check(x); call initialize(self,x%n_cols,random_state)
     evaluated=.false.; previous=0
     do i=1,self%max_iter
       if(self%learning_method=='online') then
@@ -477,15 +604,18 @@ contains
     end do
     self%bound_=self%perplexity(x)
   end subroutine
-  subroutine partial_fit_sparse(self,x)
+  subroutine partial_fit_sparse(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(latent_dirichlet_allocation), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
-    call controls(self); call sparse_check(x)
+    call controls(self,random_state); call sparse_check(x)
     if(.not.allocated(self%components_)) then
-      call initialize(self,x%n_cols)
+      call initialize(self,x%n_cols,random_state)
     else
       call sparse_query(self,x)
     end if
+    call require(x%n_cols==size(self%components_,2),'LDA partial_fit feature count differs from fitted vocabulary')
+    call word_width_check(self,sparse=x)
     call chunks_sparse(self,x,self%total_samples)
   end subroutine
   function transform_sparse(self,x,normalize) result(docs)
@@ -504,12 +634,13 @@ contains
       end do
     end if
   end function
-  function fit_transform_sparse(self,x,normalize) result(docs)
+  function fit_transform_sparse(self,x,normalize,random_state) result(docs)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(latent_dirichlet_allocation), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     logical, optional, intent(in) :: normalize
     real(dp), allocatable :: docs(:,:)
-    call self%fit(x); docs=self%transform(x,normalize)
+    call self%fit(x,random_state); docs=self%transform(x,normalize)
   end function
   real(dp) function score_sparse(self,x) result(value)
     class(latent_dirichlet_allocation), intent(in) :: self
@@ -519,13 +650,13 @@ contains
     value=approx_bound(self,docs=docs,sub_sampling=.false.,sparse=x)
   end function
   real(dp) function perplexity_sparse(self,x,sub_sampling) result(value)
-    class(latent_dirichlet_allocation), intent(in) :: self
+    class(latent_dirichlet_allocation), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     logical, optional, intent(in) :: sub_sampling
     real(dp), allocatable :: docs(:,:)
     real(dp) :: bound,words,exponent
     logical :: subsample
-    call sparse_query(self,x); subsample=.false.
+    call perplexity_sparse_data(self,x); subsample=.false.
     if(present(sub_sampling)) subsample=sub_sampling
     call e_step(self,docs=docs,sparse=x); bound=approx_bound(self,docs=docs,sub_sampling=subsample,sparse=x); words=sum(x%data)
     if(subsample) words=words*(self%total_samples/x%n_rows)
