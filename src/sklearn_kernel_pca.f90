@@ -1,6 +1,7 @@
 ! Dense/CSR kernel PCA. Reference: sklearn/decomposition/_kernel_pca.py (BSD-3-Clause).
 module sklearn_kernel_pca
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_common
   use sklearn_feature_name_helpers,only:component_feature_names
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
@@ -37,11 +38,14 @@ module sklearn_kernel_pca
     real(dp), allocatable :: x_fit_(:,:),eigenvalues_(:),eigenvectors_(:,:),k_fit_rows_(:)
   contains
     procedure :: fit_dense=>kpca_fit,fit_csr
-    generic :: fit=>fit_dense,fit_csr
+    procedure,private::fit_csc
+    generic :: fit=>fit_dense,fit_csr,fit_csc
     procedure :: transform_dense=>kpca_transform,transform_csr
-    generic :: transform=>transform_dense,transform_csr
+    procedure,private::transform_csc
+    generic :: transform=>transform_dense,transform_csr,transform_csc
     procedure :: fit_transform_dense=>kpca_fit_transform,fit_transform_csr
-    generic :: fit_transform=>fit_transform_dense,fit_transform_csr
+    procedure,private::fit_transform_csc
+    generic :: fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
     procedure :: inverse_transform=>kpca_inverse_transform
     procedure :: get_feature_names_out=>kernelpca_names
   end type
@@ -337,5 +341,24 @@ contains
     call self%fit(x,random_state)
     z=self%eigenvectors_*spread(sqrt(self%eigenvalues_),1,size(x,1))
     call ieee_set_status(status)
+  end function
+  subroutine fit_csc(self,x,random_state)
+    class(kernel_pca),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    call self%fit(csr_from_csc(x),random_state)
+  end subroutine
+  function transform_csc(self,x)result(z)
+    class(kernel_pca),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::z(:,:)
+    z=self%transform(csr_from_csc(x))
+  end function
+  function fit_transform_csc(self,x,random_state)result(z)
+    class(kernel_pca),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    real(dp),allocatable::z(:,:)
+    z=self%fit_transform(csr_from_csc(x),random_state)
   end function
 end module

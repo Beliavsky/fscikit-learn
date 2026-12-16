@@ -1,4 +1,5 @@
 module sklearn_cluster
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_clusterer_box,only:clusterer_box
   use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_dbscan,only:dbscan,dbscan_result
@@ -222,13 +223,16 @@ module sklearn_cluster
     procedure(spectral_affinity_kernel),pointer,nopass::affinity_function=>null()
   contains
     procedure :: fit_dense=>spectral_fit,fit_csr=>spectral_fit_csr
-    generic :: fit=>fit_dense,fit_csr
+    procedure,private::spectral_fit_csc
+    generic :: fit=>fit_dense,fit_csr,spectral_fit_csc
     procedure :: fit_predict_dense=>spectral_fit_predict,fit_predict_csr=>spectral_fit_predict_csr
-    generic :: fit_predict=>fit_predict_dense,fit_predict_csr
+    procedure,private::spectral_fit_predict_csc
+    generic :: fit_predict=>fit_predict_dense,fit_predict_csr,spectral_fit_predict_csc
   end type
   interface spectral_clustering
     module procedure spectral_clustering_dense_function,spectral_clustering_sparse_function
     module procedure spectral_clustering_dense_stream,spectral_clustering_sparse_stream
+    module procedure spectral_clustering_csc_function,spectral_clustering_csc_stream
   end interface
 contains
   ! sklearn 1.6.1 cluster/_mean_shift.py, _affinity_propagation.py and
@@ -1926,5 +1930,36 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: distance(:,:)
     call self%fit(x); distance=self%transform(x)
+  end function
+  subroutine spectral_fit_csc(self,x,random_state)
+    class(spectral_clustering),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    call self%fit(csr_from_csc(x),random_state)
+  end subroutine
+  function spectral_fit_predict_csc(self,x,random_state)result(z)
+    class(spectral_clustering),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    integer,allocatable::z(:)
+    z=self%fit_predict(csr_from_csc(x),random_state)
+  end function
+  function spectral_clustering_csc_function(adjacency,n_clusters,n_components,eigen_solver,random_state,n_init,eigen_tol,assign_labels)result(z)
+    type(csc_matrix),intent(in)::adjacency
+    integer,optional,intent(in)::n_clusters,n_components,n_init
+    character(*),optional,intent(in)::eigen_solver,assign_labels
+    real(dp),optional,intent(in)::eigen_tol
+    integer,allocatable::z(:)
+    integer,optional,intent(in)::random_state
+    z=spectral_clustering(csr_from_csc(adjacency),n_clusters=n_clusters,n_components=n_components,eigen_solver=eigen_solver,random_state=random_state,n_init=n_init,eigen_tol=eigen_tol,assign_labels=assign_labels)
+  end function
+  function spectral_clustering_csc_stream(adjacency,random_state,n_clusters,n_components,eigen_solver,n_init,eigen_tol,assign_labels)result(z)
+    type(csc_matrix),intent(in)::adjacency
+    integer,optional,intent(in)::n_clusters,n_components,n_init
+    character(*),optional,intent(in)::eigen_solver,assign_labels
+    real(dp),optional,intent(in)::eigen_tol
+    integer,allocatable::z(:)
+    type(legacy_random_state),intent(inout)::random_state
+    z=spectral_clustering(csr_from_csc(adjacency),n_clusters=n_clusters,n_components=n_components,eigen_solver=eigen_solver,random_state=random_state,n_init=n_init,eigen_tol=eigen_tol,assign_labels=assign_labels)
   end function
 end module

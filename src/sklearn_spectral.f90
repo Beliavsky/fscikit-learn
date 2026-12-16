@@ -1,5 +1,6 @@
 ! sklearn 1.6.1 manifold/_spectral_embedding.py; see THIRD_PARTY_NOTICES.md.
 module sklearn_spectral
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_common
   use sklearn_shift_invert,only:dense_shift_invert
   use sklearn_lobpcg,only:lobpcg_standard
@@ -35,13 +36,16 @@ module sklearn_spectral
     procedure(embedding_affinity_callback),pointer,nopass::affinity_function=>null()
   contains
     procedure :: fit_dense=>embedding_fit,fit_csr=>embedding_fit_csr
-    generic :: fit=>fit_dense,fit_csr
+    procedure,private::fit_csc
+    generic :: fit=>fit_dense,fit_csr,fit_csc
     procedure :: fit_transform_dense=>embedding_fit_transform,fit_transform_csr=>embedding_fit_transform_csr
-    generic :: fit_transform=>fit_transform_dense,fit_transform_csr
+    procedure,private::fit_transform_csc
+    generic :: fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
   end type
   interface spectral_embedding
     module procedure spectral_embedding_dense_function,spectral_embedding_sparse_function
     module procedure spectral_embedding_dense_stream,spectral_embedding_sparse_stream
+    module procedure spectral_embedding_csc_function,spectral_embedding_csc_stream
   end interface
   interface spectral_affinity_matrix
     module procedure affinity_dense,affinity_csr,affinity_dense_controls,affinity_csr_controls
@@ -564,5 +568,38 @@ contains
     type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),allocatable::z(:,:)
     call self%fit(x,random_state);z=self%embedding_
+  end function
+  subroutine fit_csc(self,x,random_state)
+    class(spectral_embedding),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    call self%fit(csr_from_csc(x),random_state)
+  end subroutine
+  function fit_transform_csc(self,x,random_state)result(z)
+    class(spectral_embedding),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    real(dp),allocatable::z(:,:)
+    z=self%fit_transform(csr_from_csc(x),random_state)
+  end function
+  function spectral_embedding_csc_function(adjacency,n_components,norm_laplacian,drop_first,eigen_solver,random_state,eigen_tol)result(z)
+    type(csc_matrix),intent(in)::adjacency
+    integer,optional,intent(in)::n_components
+    logical,optional,intent(in)::norm_laplacian,drop_first
+    character(*),optional,intent(in)::eigen_solver
+    real(dp),optional,intent(in)::eigen_tol
+    real(dp),allocatable::z(:,:)
+    integer,optional,intent(in)::random_state
+    z=spectral_embedding(csr_from_csc(adjacency),n_components=n_components,norm_laplacian=norm_laplacian,drop_first=drop_first,eigen_solver=eigen_solver,random_state=random_state,eigen_tol=eigen_tol)
+  end function
+  function spectral_embedding_csc_stream(adjacency,random_state,n_components,norm_laplacian,drop_first,eigen_solver,eigen_tol)result(z)
+    type(csc_matrix),intent(in)::adjacency
+    integer,optional,intent(in)::n_components
+    logical,optional,intent(in)::norm_laplacian,drop_first
+    character(*),optional,intent(in)::eigen_solver
+    real(dp),optional,intent(in)::eigen_tol
+    real(dp),allocatable::z(:,:)
+    type(legacy_random_state),intent(inout)::random_state
+    z=spectral_embedding(csr_from_csc(adjacency),n_components=n_components,norm_laplacian=norm_laplacian,drop_first=drop_first,eigen_solver=eigen_solver,random_state=random_state,eigen_tol=eigen_tol)
   end function
 end module

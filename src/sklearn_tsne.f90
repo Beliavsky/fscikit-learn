@@ -1,6 +1,7 @@
 ! Exact/Barnes-Hut t-SNE and trustworthiness: sklearn 1.6.1 manifold/_t_sne.py.
 ! BSD-3-Clause adaptation; see THIRD_PARTY_NOTICES.md and LICENSES/.
 module sklearn_tsne
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_common, only: dp,require,check_x,argsort
   use sklearn_trustworthiness,only:trustworthiness
   use sklearn_model_distances, only: pairwise_distances
@@ -41,9 +42,11 @@ module sklearn_tsne
     procedure(tsne_distance_callback),pointer,nopass::metric_function=>null()
   contains
     procedure, private :: fit_dense=>tsne_fit,fit_sparse=>tsne_fit_sparse
-    generic :: fit=>fit_dense,fit_sparse
+    procedure,private::fit_csc
+    generic :: fit=>fit_dense,fit_sparse,fit_csc
     procedure, private :: map_dense=>tsne_fit_transform,map_sparse=>tsne_map_sparse
-    generic :: fit_transform=>map_dense,map_sparse
+    procedure,private::map_csc
+    generic :: fit_transform=>map_dense,map_sparse,map_csc
     procedure::get_feature_names_out=>tsne_names
   end type
 contains
@@ -445,5 +448,20 @@ contains
     type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: embedding(:,:)
     call self%fit(x,init,random_state);embedding=self%embedding_
+  end function
+  subroutine fit_csc(self,x,init,random_state)
+    class(tsne),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),optional,intent(in)::init(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
+    call self%fit(csr_from_csc(x),init,random_state)
+  end subroutine
+  function map_csc(self,x,init,random_state)result(z)
+    class(tsne),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),optional,intent(in)::init(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
+    real(dp),allocatable::z(:,:)
+    z=self%fit_transform(csr_from_csc(x),init,random_state)
   end function
 end module

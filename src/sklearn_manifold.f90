@@ -1,6 +1,7 @@
 ! Isomap: sklearn 1.6.1 manifold/_isomap.py and utils/graph.py (BSD).
 ! Native dense/CSR precomputed neighborhoods and FW/Dijkstra geodesics.
 module sklearn_manifold
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_common
   use sklearn_sparse, only: csr_matrix,csr_from_dense
   use sklearn_feature_extraction, only: feature_string
@@ -58,11 +59,14 @@ module sklearn_manifold
     logical,private::callback_tree_fit_=.false.
   contains
     procedure, private :: fit_dense=>isomap_fit,fit_sparse=>isomap_fit_sparse
-    generic :: fit=>fit_dense,fit_sparse
+    procedure,private::fit_csc
+    generic :: fit=>fit_dense,fit_sparse,fit_csc
     procedure, private :: fit_transform_dense=>isomap_fit_transform,fit_transform_sparse=>isomap_map_sparse
-    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse
+    procedure,private::fit_transform_csc
+    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse,fit_transform_csc
     procedure, private :: transform_dense=>isomap_transform,transform_sparse=>isomap_transform_sparse
-    generic :: transform=>transform_dense,transform_sparse
+    procedure,private::transform_csc
+    generic :: transform=>transform_dense,transform_sparse,transform_csc
     procedure :: reconstruction_error=>isomap_error
     procedure :: get_feature_names_out=>isomap_names
   end type
@@ -643,5 +647,24 @@ contains
     else
       error=sqrt(radicand)/n
     endif
+  end function
+  subroutine fit_csc(self,x,random_state)
+    class(isomap),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    call self%fit(csr_from_csc(x),random_state)
+  end subroutine
+  function transform_csc(self,x)result(z)
+    class(isomap),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::z(:,:)
+    z=self%transform(csr_from_csc(x))
+  end function
+  function fit_transform_csc(self,x,random_state)result(z)
+    class(isomap),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    real(dp),allocatable::z(:,:)
+    z=self%fit_transform(csr_from_csc(x),random_state)
   end function
 end module

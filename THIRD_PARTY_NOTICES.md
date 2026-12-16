@@ -6121,3 +6121,8 @@ t-SNE typed metric_params exact distances and Barnes-Hut neighborhood dispatch
 follow sklearn 1.6.1 manifold/_t_sne.py, metrics/pairwise.py and neighbors/_base.py.
 Native typed ownership and search/clone adapters are MIT contributions; sklearn
 and retained SciPy distance/neighbor BSD notices continue to apply.
+
+CSC overloads for KernelPCA, Isomap, TSNE, SpectralEmbedding and
+SpectralClustering follow sklearn 1.6.1 sparse-validation/conversion behavior.
+Native owned CSC-to-CSR method adapters are MIT contributions and reuse the
+existing attributed SciPy compressed-format conversion and sklearn solvers.
