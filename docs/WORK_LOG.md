@@ -28951,3 +28951,39 @@ Evidence: validation/results/minibatch_csc/report.json and associated reports
 Owned temporary build fsklearn-minibatch-csc-rb_kuf6f removed after validation:
 474 files / 282,232,721 logical bytes, plus 14,595 loose fixture bytes.
 No user scratch files were read, changed, staged or deleted.
+
+
+## 2026-12-16: MiniBatchNMF borrowed random-state methods
+
+Exposed the existing shared initializer through optional legacy_random_state
+arguments on dense, CSR and CSC fit, fit_transform and partial_fit methods.
+Controls validate the signed integer seed only when no stream is supplied.
+All wrappers forward the stream; initialization itself remains unchanged.
+The argument is an explicit Fortran representation of sklearn RandomState
+ownership: no pointer is retained in the estimator. Full fits initialize anew;
+custom initialization, transforms and later partial fits do not draw.
+
+Validation: checked gfortran 15.2 consumer, bounds and IEEE traps enabled,
+sklearn 1.6.1 / SciPy 1.15.3 / NumPy 2.2.6 primary-source comparisons.
+- Ten native suites and a negative-integer-seed rejection guard passed.
+- 390 new configurations, 26,298 result groups, no differences or roundoff
+  exceptions. All sampled normal, uniform and raw uint32 tails matched exactly.
+- Every initializer, dense/CSR/CSC layouts, mixed layouts, tall/wide designs,
+  overcomplete auto/random initialization, repeated fits, first/later partial
+  fits, restarts, nine beta-loss values, seeds 0/42/4294967295 and cached
+  Gaussian states are represented.
+- Largest component difference 1.344e-14; sufficient-statistic numerator
+  difference 3.198e-13; metadata and input preservation exact.
+- Retained 580 CSC configurations, 260 sparse/boundary configurations,
+  6,500 dense groups, and 656 NMF random-state configurations / 1,968 fits passed.
+- Standard NMF modules, shared kernels and MiniBatchNMF initializer verified
+  unchanged against commit 44386883. Upstream attribution retained under the
+  project MIT license.
+- Wide CSC Frobenius and KL cases peaked at 35,471,360 / 35,368,960 bytes.
+
+Reproducible helpers: build_minibatch_random_state.py,
+compare_minibatch_random_state.py and check_minibatch_random_state.py.
+Local ignored evidence: validation/results/minibatch_random_state/report.json.
+Owned build cleanup: 488 files / 289,175,554 logical bytes, plus 82,729 loose fixture bytes removed.
+Workspace: C:\Users\Vivek\AppData\Local\Temp\fsklearn-minibatch-streams-yjng5__c; removed: True.
+User scratch files were not read, changed, staged or deleted.

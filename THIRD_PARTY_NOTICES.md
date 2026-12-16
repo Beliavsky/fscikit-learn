@@ -6167,3 +6167,8 @@ MiniBatchNMF CSC fit, partial_fit and transform adapters follow sklearn 1.6.1
 decomposition/_nmf.py, including CSC-data/CSR-prediction ordering per batch.
 Native owned conversion and ordered-data propagation are MIT contributions;
 existing sklearn BSD, SciPy compressed storage and NumPy notices remain.
+
+MiniBatchNMF borrowed random-state overloads follow scikit-learn 1.6.1
+`decomposition/_nmf.py`, including NNDSVD randomized initialization and
+integer-seed versus shared-stream refill behavior. Native Fortran adapters
+are part of this MIT project; the upstream BSD and NumPy notices above apply.

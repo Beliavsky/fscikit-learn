@@ -8,6 +8,8 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+MiniBatchNMF fit, fit_transform and partial_fit now accept borrowed legacy_random_state streams for dense, CSR and CSC inputs. Initializer draw order follows sklearn 1.6.1, while custom fits, transforms and subsequent partial fits do not draw. Integer-seed behavior is retained.
+
 MiniBatchNMF now accepts direct CSC inputs for fit, fit_transform, partial_fit and transform. Its sparse beta-loss updates preserve sklearn 1.6.1 CSC storage ordering, including mixed dense/CSR/CSC operation sequences. This extends an existing estimator rather than adding a new estimator name.
 
 NMF now accepts direct CSC inputs on fit, fit_transform and transform and on integer/borrowed-stream non_negative_factorization overloads (2026-12-16). Owned active-prefix conversion reuses the sparse solvers; non-Frobenius MU retains sklearn 1.6.1 CSC-data/CSR-prediction ordering, which can differ from equivalent CSR input. Finite capacity buffers are validated and caller compressed storage is preserved. Estimator CSR/CSC transforms now reject negative stored entries before duplicate coalescing, including negative inactive CSC capacity, matching sklearn validation. CD custom-initialized fits and functional fixed-H CD calls now also retain sklearn acceptance of negative X after canonicalization; estimator transforms still reject raw negative entries. MU retains its existing nonnegative-data restriction. Generic composition/search inputs remain dense/CSR, and public MiniBatchNMF CSC fitting and borrowed streams remain gaps. No estimator or solver was added.

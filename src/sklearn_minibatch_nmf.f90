@@ -86,7 +86,8 @@ contains
         'MiniBatchNMF sparse beta update rejects inactive capacity')
     end if
   end subroutine
-  function fit_transform_csc(self,x,w,h)result(codes)
+  function fit_transform_csc(self,x,w,h,random_state)result(codes)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(mini_batch_nmf),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),optional,intent(in)::w(:,:),h(:,:)
@@ -94,22 +95,24 @@ contains
     type(csr_matrix)::rows
     rows=mini_csc_rows(x)
     call require(all(x%data>=0),'MiniBatchNMF X must be nonnegative')
-    codes=fit_transform_sparse_core(self,rows,w,h,.true.,x%data)
+    codes=fit_transform_sparse_core(self,rows,w,h,.true.,x%data,random_state)
   end function
-  subroutine fit_csc(self,x,w,h)
+  subroutine fit_csc(self,x,w,h,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(mini_batch_nmf),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),optional,intent(in)::w(:,:),h(:,:)
     real(dp),allocatable::codes(:,:)
-    codes=fit_transform_csc(self,x,w,h)
+    codes=fit_transform_csc(self,x,w,h,random_state)
   end subroutine
-  subroutine partial_fit_csc(self,x,w,h)
+  subroutine partial_fit_csc(self,x,w,h,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(mini_batch_nmf),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),optional,intent(in)::w(:,:),h(:,:)
     type(csr_matrix)::rows
     real(dp)::beta
-    call controls(self)
+    call controls(self,random_state)
     rows=mini_csc_rows(x);beta=self%beta_loss
     if(allocated(self%components_))then
       beta=self%beta_loss_
@@ -117,7 +120,7 @@ contains
       call require(all(x%data>=0),'MiniBatchNMF X must be nonnegative')
     end if
     call mini_csc_capacity(x,beta,1)
-    call partial_fit_sparse_core(self,rows,w,h,source_data=x%data)
+    call partial_fit_sparse_core(self,rows,w,h,source_data=x%data,random_state=random_state)
   end subroutine
   function transform_csc(self,x)result(codes)
     class(mini_batch_nmf),intent(in)::self
@@ -136,13 +139,14 @@ contains
     call require(allocated(self%components_),'minibatchnmf has no fitted components/dictionary')
     names=component_feature_names('minibatchnmf',self%n_features_in_,size(self%components_,1),input_features)
   end function
-  subroutine controls(self)
+  subroutine controls(self,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(mini_batch_nmf), intent(in) :: self
     call require(self%n_components>=0.and.self%n_components<=huge(1)-10,'MiniBatchNMF invalid component count')
     call require(self%max_iter>=1.and.self%fresh_restarts_max_iter>=1.and.self%transform_max_iter>=0, &
       'MiniBatchNMF iteration limits must be positive (transform zero means auto)')
     call require(self%batch_size>=1,'MiniBatchNMF batch_size must be positive')
-    call require(self%random_state>=0,'MiniBatchNMF seed must be nonnegative')
+    if(.not.present(random_state))call require(self%random_state>=0,'MiniBatchNMF seed must be nonnegative')
     call require(self%max_no_improvement==-1.or.self%max_no_improvement>=1,'MiniBatchNMF patience must be positive or -1')
     call require(all(ieee_is_finite([self%beta_loss,self%tol,self%alpha_w,self%alpha_h,self%l1_ratio,self%forget_factor])), &
       'MiniBatchNMF controls must be finite')
@@ -725,7 +729,8 @@ contains
     end if
     if(self%max_no_improvement>=1) stopped=self%no_improvement_>=int(self%max_no_improvement,int64)
   end function
-  function fit_transform(self,x,w,h) result(codes)
+  function fit_transform(self,x,w,h,random_state) result(codes)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(mini_batch_nmf), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: w(:,:),h(:,:)
@@ -734,9 +739,9 @@ contains
     integer :: n,batches,first,last
     integer(int64) :: iteration,total
     logical::halting(size(ieee_all)),raised(size(ieee_all))
-    call controls(self); call data_check(x,self%beta_loss); call resolve(self,x,h)
+    call controls(self,random_state); call data_check(x,self%beta_loss); call resolve(self,x,h)
     call nmf_suspend_ieee(halting,raised)
-    call initialize(self,x,w,h,codes,dictionary); old=dictionary
+    call initialize(self,x,w,h,codes,dictionary,random_state=random_state); old=dictionary
     self%components_numerator_=dictionary; self%components_denominator_=0*dictionary+1
     self%ewa_cost_=ieee_value(0._dp,ieee_quiet_nan); self%ewa_cost_min_=self%ewa_cost_; self%no_improvement_=0
     self%ewa_initialized_=.false.;self%ewa_min_initialized_=.false.
@@ -759,26 +764,28 @@ contains
     self%reconstruction_err_=sqrt(2*value)
     call nmf_restore_ieee(halting,raised)
   end function
-  subroutine fit(self,x,w,h)
+  subroutine fit(self,x,w,h,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(mini_batch_nmf), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: w(:,:),h(:,:)
     real(dp), allocatable :: codes(:,:)
-    codes=self%fit_transform(x,w,h)
+    codes=self%fit_transform(x,w,h,random_state)
   end subroutine
-  subroutine partial_fit(self,x,w,h)
+  subroutine partial_fit(self,x,w,h,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(mini_batch_nmf), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: w(:,:),h(:,:)
     real(dp), allocatable :: codes(:,:),dictionary(:,:)
     real(dp) :: cost
     logical::halting(size(ieee_all)),raised(size(ieee_all))
-    call controls(self)
+    call controls(self,random_state)
     call nmf_suspend_ieee(halting,raised)
     if(.not.allocated(self%components_)) then
       call check_x(x)
       if(self%init/='custom')call require(all(x>=0),'MiniBatchNMF X must be nonnegative')
-      call resolve(self,x,h);call initialize(self,x,w,h,codes,dictionary)
+      call resolve(self,x,h);call initialize(self,x,w,h,codes,dictionary,random_state=random_state)
       self%components_numerator_=dictionary; self%components_denominator_=0*dictionary+1
       self%n_steps_=0; self%n_iter_=0; self%reconstruction_err_=ieee_value(0._dp,ieee_quiet_nan)
       self%ewa_cost_=ieee_value(0._dp,ieee_quiet_nan); self%ewa_cost_min_=self%ewa_cost_; self%no_improvement_=0
@@ -803,14 +810,16 @@ contains
     codes=solve_w(self,x,self%components_,self%transform_max_iter_)
     call nmf_restore_ieee(halting,raised)
   end function
-  function fit_transform_sparse(self,x,w,h) result(codes)
+  function fit_transform_sparse(self,x,w,h,random_state) result(codes)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(mini_batch_nmf),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::w(:,:),h(:,:)
     real(dp),allocatable::codes(:,:)
-    codes=fit_transform_sparse_core(self,x,w,h,.false.)
+    codes=fit_transform_sparse_core(self,x,w,h,.false.,random_state=random_state)
   end function
-  function fit_transform_sparse_core(self,x,w,h,csc_input,csc_original)result(codes)
+  function fit_transform_sparse_core(self,x,w,h,csc_input,csc_original,random_state)result(codes)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),optional,intent(in)::csc_original(:)
     logical,intent(in)::csc_input
     class(mini_batch_nmf),intent(inout)::self
@@ -823,10 +832,10 @@ contains
     integer::n,batches,first,last
     integer(int64)::iteration,total
     logical::halting(size(ieee_all)),raised(size(ieee_all))
-    call controls(self);prepared=prepare_sparse(x,self%beta_loss,0,.true.)
+    call controls(self,random_state);prepared=prepare_sparse(x,self%beta_loss,0,.true.)
     call resolve(self,h=h,sparse=prepared)
     call nmf_suspend_ieee(halting,raised)
-    call initialize(self,w0=w,h0=h,w=codes,h=dictionary,sparse=prepared);old=dictionary
+    call initialize(self,w0=w,h0=h,w=codes,h=dictionary,sparse=prepared,random_state=random_state);old=dictionary
     self%components_numerator_=dictionary;self%components_denominator_=0*dictionary+1
     self%ewa_cost_=ieee_value(0._dp,ieee_quiet_nan);self%ewa_cost_min_=self%ewa_cost_;self%no_improvement_=0
     self%ewa_initialized_=.false.;self%ewa_min_initialized_=.false.
@@ -857,20 +866,23 @@ contains
     self%reconstruction_err_=sqrt(2*value)
     call nmf_restore_ieee(halting,raised)
   end function
-  subroutine fit_sparse(self,x,w,h)
+  subroutine fit_sparse(self,x,w,h,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(mini_batch_nmf),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::w(:,:),h(:,:)
     real(dp),allocatable::codes(:,:)
-    codes=self%fit_transform(x,w,h)
+    codes=self%fit_transform(x,w,h,random_state)
   end subroutine
-  subroutine partial_fit_sparse(self,x,w,h)
+  subroutine partial_fit_sparse(self,x,w,h,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(mini_batch_nmf),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::w(:,:),h(:,:)
-    call partial_fit_sparse_core(self,x,w,h)
+    call partial_fit_sparse_core(self,x,w,h,random_state=random_state)
   end subroutine
-  subroutine partial_fit_sparse_core(self,x,w,h,source_data)
+  subroutine partial_fit_sparse_core(self,x,w,h,source_data,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),optional,intent(in)::source_data(:)
     class(mini_batch_nmf),intent(inout)::self
     type(csr_matrix),intent(in)::x
@@ -879,12 +891,12 @@ contains
     type(csr_matrix)::prepared
     real(dp)::cost
     logical::halting(size(ieee_all)),raised(size(ieee_all))
-    call controls(self)
+    call controls(self,random_state)
     call nmf_suspend_ieee(halting,raised)
     if(.not.allocated(self%components_))then
       prepared=prepare_sparse(x,self%beta_loss,1,self%init/='custom')
       call resolve(self,h=h,sparse=prepared)
-      call initialize(self,w0=w,h0=h,w=codes,h=dictionary,sparse=prepared)
+      call initialize(self,w0=w,h0=h,w=codes,h=dictionary,sparse=prepared,random_state=random_state)
       self%components_numerator_=dictionary;self%components_denominator_=0*dictionary+1
       self%n_steps_=0;self%n_iter_=0;self%reconstruction_err_=ieee_value(0._dp,ieee_quiet_nan)
       self%ewa_cost_=ieee_value(0._dp,ieee_quiet_nan);self%ewa_cost_min_=self%ewa_cost_;self%no_improvement_=0

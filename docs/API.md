@@ -27362,3 +27362,12 @@ The CSC beta-loss path follows scikit-learn 1.6.1, including its observable pair
 Finite-value checks cover the complete CSC data buffer. Unsupported non-Frobenius inactive-capacity shapes are rejected rather than read outside active storage. These storage contracts are pinned to the installed sklearn/SciPy versions, not a guarantee for future releases.
 
 Validation: `validation/check_minibatch_csc.py` records 580 direct configurations (433 accepted, 147 matching rejections), 16,728 result groups, 260 retained sparse/boundary configurations, 6,500 retained dense groups, and 656 random-state configurations / 1,968 fits. Eighteen near-zero Frobenius error fields have explicit residual and roundoff-bound certificates; factor/state comparisons retain strict tolerances. Both 384-by-200000 CSC memory cases stayed below 36 MB peak working set. Reports are local under `validation/results/minibatch_csc/`; the checked temporary build is removed on success.
+
+
+### MiniBatchNMF shared random streams
+
+Dense, CSR and CSC `mini_batch_nmf%fit`, `%fit_transform` and `%partial_fit` accept an optional `random_state` argument of type `legacy_random_state`, passed by reference. A supplied stream replaces the integer seed for that call and advances during random/NNDSVD initialization, including the NNDSVDAR refill phase. Custom initialization, transforms and later partial fits consume no randomness. Subsequent full fits initialize again from the current stream state. Without the optional argument, the existing integer-seed reseeding behavior is retained.
+
+Borrowed streams support the full uint32 seed range through `seed_legacy_uint32`, as well as a cached Gaussian draw. The estimator integer seed field remains a signed nonnegative integer when no stream is supplied. This explicit call argument is the native Fortran representation of sklearn accepting a RandomState object; it does not retain a pointer to caller state. Supply the same stream on subsequent fitting calls to model a shared sklearn RandomState.
+
+Shared-stream validation (`validation/check_minibatch_random_state.py`): 390 configurations / 26,298 result groups, all sampled Gaussian/uniform/raw-integer tails exact, no roundoff exceptions. Retained checks passed: 580 CSC configurations, 260 sparse/boundary configurations, 6,500 dense groups, and 656 NMF random-state configurations / 1,968 fits. Ten checked native suites passed. Wide CSC memory remained below 36 MB; temporary build storage was removed. Local reports are under `validation/results/minibatch_random_state/`.
