@@ -8,6 +8,53 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+OPTICS estimator callbacks and CSR graph callbacks are now implemented
+(2026-12-15). metric_function overrides a stored metric name, including
+precomputed; dense auto selects BallTree when eligible and brute
+otherwise. CSR uses brute force and rejects explicit KDTree callbacks.
+Integer/fraction CSR graph overloads append optional distance. Core,
+radius and reachability computations use the callback; core buffers
+respect the existing CSR memory budget. CSR rows are assembled as
+feature vectors without densifying the full feature matrix.
+
+Typed param(callback) updates, cloning and bare/nested custom-scored
+searches retain procedure associations. A metric string clears the
+callback. Pairwise tags ignore a stored precomputed name while a callback
+is active. Callback procedures/captured state must outlive their uses;
+separate keyword dictionaries require a matching native wrapper. The
+public graph p=None flag remains a gap; no new estimator type was added.
+
+The checked fpm consumer passes 15 native suites and 11 guards. All 2,304
+raw sklearn 1.6.1 callable configurations pass: 1,728 accepted fits /
+17,280 groups and 576 matching rejections. Four callback families cover
+Euclidean, weighted L1, nonzero self-distance and directed distances;
+dense/canonical/unsorted/duplicate CSR, backend, radius, extraction and
+integer/fraction controls are tested. Discrete outputs match exactly;
+distance tolerances are 3e-12 relative/absolute with matching NaNs and
+infinity patterns. Actual Python reference outputs, their producer and
+library hashes were preserved and verified when replaying after the CSR
+core fix. No fixtures, source outputs or new numerical exceptions were
+substituted. CSR callable cores use pairwise callbacks, preserving the
+separate DistanceMetric PyFunc CSR sentinel contract. An analytic
+regression catches accidental zero core distances.
+
+Retained validation passes all 2,184 named configurations, 432 dense
+groups, 1,280 graph configurations (four existing replay certificates),
+615 CSR fixtures / 120 rejections, 1,564 core-budget fixtures / 30
+rejections, 200 Minkowski dispatch cases and 128 searches with identical
+numeric hashes. New callback search coverage is native regression
+coverage, including callback grid axes and nested randomized searches;
+it is not a new exhaustive Python search comparison.
+
+The callback 4000-row / 4000-neighbor probe uses 16-row batches under
+a 1 MiB core budget and peaks at 10,211,328 bytes. Retained feature and
+core probes peak at 9,965,568 and 10,330,112 bytes. All stay below the
+existing 128 MiB bounds; these scoped probes are not general memory
+guarantees. Verified cleanup removed
+537 owned files / 527,435,032 logical bytes.
+Reports: validation/results/optics_callables/. Reproduce with
+validation/build_optics_callables.py, then validation/check_optics_callables.py.
+
 OPTICS now supports named metric parameters and auto/brute/KDTree/BallTree
 backend controls (2026-12-15). Dense core queries use bounded neighbor
 batches; radius membership and reachability updates preserve backend

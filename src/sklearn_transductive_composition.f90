@@ -69,7 +69,7 @@ contains
     fresh%max_eps=model%max_eps
     fresh%eps=model%eps
     fresh%xi=model%xi
-    fresh%metric_params=model%metric_params
+    fresh%metric_params=model%metric_params;fresh%metric_function=>model%metric_function
     fresh%algorithm=model%algorithm;fresh%leaf_size=model%leaf_size
     fresh%p=model%p
     fresh%metric=model%metric

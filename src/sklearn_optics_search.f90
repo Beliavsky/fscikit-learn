@@ -19,7 +19,13 @@ contains
   select type(model)
   type is(optics)
    select case(name)
-   case('metric');model%metric=value%as_text()
+   case('metric')
+    if(value%kind==11)then
+     call require(associated(value%callback),'parameter metric callback is unassociated')
+     model%metric_function=>value%callback
+    else
+     model%metric=value%as_text();nullify(model%metric_function)
+    end if
    case('algorithm');model%algorithm=value%as_text()
    case('leaf_size');model%leaf_size=value%as_integer()
    case('metric_params')

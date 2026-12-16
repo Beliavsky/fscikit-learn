@@ -24,7 +24,7 @@ contains
   type is(nu_svc);value=model%kernel=='precomputed'
   type is(svr);value=model%kernel=='precomputed'
   type is(nu_svr);value=model%kernel=='precomputed'
-  type is(optics);value=model%metric=='precomputed'
+  type is(optics);value=model%metric=='precomputed'.and..not.associated(model%metric_function)
   type is(dbscan);value=model%metric=='precomputed'.and..not.associated(model%metric_function)
   type is(kernel_ridge);value=model%kernel=='precomputed'
   type is(kernel_pca);value=model%kernel=='precomputed'

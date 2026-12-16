@@ -86,7 +86,7 @@ contains
     class(*),intent(in)::model
     pairwise=.false.
     select type(model)
-    type is(optics);pairwise=model%metric=='precomputed'
+    type is(optics);pairwise=model%metric=='precomputed'.and..not.associated(model%metric_function)
     type is(dbscan);pairwise=model%metric=='precomputed'.and..not.associated(model%metric_function)
     type is(kneighbors_classifier);pairwise=model%metric=='precomputed'.and..not.allocated(model%metric_object)
     type is(radius_neighbors_classifier);pairwise=model%metric=='precomputed'.and..not.allocated(model%metric_object)

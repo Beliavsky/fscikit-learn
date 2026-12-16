@@ -6012,3 +6012,7 @@ Existing kernel, tree, sampling and numerical helper notices still apply.
 `src/sklearn_optics.f90` and `src/sklearn_optics_search.f90` additionally adapt scikit-learn 1.6.1 `cluster/_optics.py`, `neighbors/_base.py` and `metrics/pairwise.py` core-neighbor, radius, parameter forwarding and constructor contracts under the retained sklearn BSD notice. Typed storage, bounded native query adapters and parameter dispatch are MIT contributions. Existing SciPy distance-kernel notices remain applicable.
 
 OPTICS reachability also reuses the existing original MIT `sklearn_robust_math.c` scalar power adapter for SciPy Windows-wheel Minkowski arithmetic in `sklearn_pairwise_distances.f90`. The SciPy 1.15.3 `spatial/src/distance_metrics.h` Minkowski transform and scalar accumulation contracts retain the existing SciPy BSD attribution; no SciPy binary is linked.
+
+### OPTICS callable estimator and CSR graphs
+
+OPTICS callable-metric estimator, graph and constructor behavior additionally follows sklearn 1.6.1 `cluster/_optics.py` and `neighbors/_base.py` under the retained sklearn BSD notice. Typed procedure associations, CSR vector wrappers, clone dispatch and callback parameter storage are original MIT contributions. Existing DistanceMetric and pairwise-distance notices continue to apply.
