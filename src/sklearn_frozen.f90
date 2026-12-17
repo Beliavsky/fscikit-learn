@@ -1,6 +1,8 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_outlier_bridge,only:outlier_leaf,outlier_supported,outlier_score_supported,outlier_method_supported, &
+    outlier_response,outlier_response_mutable,outlier_fitted,outlier_features
   use sklearn_linear_model,only:ransac_regressor,regressor_prediction_rank
   use sklearn_imputer_estimators,only:regressor_predict_distribution
   use sklearn_model_selection_features,only:select_from_model,selector_importance_scores
@@ -262,6 +264,10 @@ contains
     real(dp),allocatable::vector(:)
     integer,allocatable::labels(:)
     call ready(self,method)
+    if(outlier_leaf(self%estimator))then
+      vector=outlier_response(self%estimator,x,method)
+      response%values=reshape(vector,[size(vector),1]);response%vector_response=.true.;return
+    end if
     select type(model=>self%estimator)
     type is(transformed_target_regressor)
       call require(method=='predict','target regressor has no requested response');response=model%bridge_metadata()
@@ -325,6 +331,13 @@ contains
     logical,optional,intent(in)::vector_target
     type(matrix_prediction)::response
     logical::vector
+    if(associated(self%estimator))then
+      if(outlier_score_supported(self%estimator))then
+        call ready(self,'score');call require(present(y),'frozen outlier score requires targets')
+        response=self%bridge_response_readonly(x,'predict')
+        value=accuracy_score(y,response%values,sample_weight=sample_weight);return
+      end if
+    end if
     if(.not.present(y))then
       value=self%bridge_weighted_score_storage(x,sample_weight);return
     endif
@@ -394,6 +407,10 @@ contains
     real(dp),allocatable::vector(:)
     integer,allocatable::labels(:)
     call ready(self,method)
+    if(outlier_leaf(self%estimator))then
+      vector=outlier_response_mutable(self%estimator,x,method)
+      response%values=reshape(vector,[size(vector),1]);response%vector_response=.true.;return
+    end if
     select type(model=>self%estimator)
     type is(transformed_target_regressor);response=model%bridge_response_mutable(x,method);return
     class is(dense_transformer);response=model%bridge_response_mutable(x,method);return
@@ -450,6 +467,13 @@ contains
     logical,optional,intent(in)::vector_target
     type(matrix_prediction)::response
     logical::vector
+    if(associated(self%estimator))then
+      if(outlier_score_supported(self%estimator))then
+        call ready(self,'score');call require(present(y),'frozen outlier score requires targets')
+        response=self%bridge_response_mutable(x,'predict')
+        value=accuracy_score(y,response%values,sample_weight=sample_weight);return
+      end if
+    end if
     call ready(self,'score')
     select type(model=>self%estimator)
     class is(tweedie_regressor)
@@ -502,6 +526,9 @@ contains
     type(composition_matrix),intent(in)::x
     real(dp),allocatable::values(:)
     call ready(self,'score_samples')
+    if(outlier_leaf(self%estimator))then
+      values=outlier_response_mutable(self%estimator,x,'score_samples');return
+    end if
     select type(model=>self%estimator)
     class is(dense_transformer);values=model%bridge_samples_mutable(x)
     class default;values=self%bridge_samples_storage(x)
@@ -552,6 +579,9 @@ contains
     type(composition_matrix),intent(in)::x
     real(dp),allocatable::values(:,:),vector(:)
     call ready(self,'predict')
+    if(outlier_leaf(self%estimator))then
+      vector=outlier_response(self%estimator,x,'predict');values=reshape(vector,[size(vector),1]);return
+    end if
     select type(model=>self%estimator)
     class is(dense_transformer)
       values=model%bridge_regression(x)
@@ -582,8 +612,11 @@ contains
   recursive function frozen_component_decision(self,x)result(values)
     class(frozen_estimator),intent(in)::self
     type(composition_matrix),intent(in)::x
-    real(dp),allocatable::values(:,:)
+    real(dp),allocatable::values(:,:),vector(:)
     call ready(self,'decision_function')
+    if(outlier_leaf(self%estimator))then
+      vector=outlier_response(self%estimator,x,'decision_function');values=reshape(vector,[size(vector),1]);return
+    end if
     select type(model=>self%estimator)
     class is(dense_transformer);values=model%bridge_component_decision(x)
     class default
@@ -603,6 +636,9 @@ contains
   recursive logical function frozen_model_fitted(model) result(ok)
     class(*), intent(in) :: model
     ok=.false.
+    if(outlier_leaf(model))then
+      ok=outlier_fitted(model);return
+    end if
     if(transductive_supported(model))then
       ok=transductive_fitted(model);return
     end if
@@ -681,6 +717,9 @@ contains
   recursive integer function frozen_model_features(model) result(n)
     class(*), intent(in) :: model
     n=0
+    if(outlier_leaf(model))then
+      n=outlier_features(model);return
+    end if
     if(transductive_supported(model))then
       n=transductive_features(model);return
     end if
@@ -796,6 +835,15 @@ contains
     endif
     if(name=='fit_predict'.or.name=='fit_transform') return
     if(.not.associated(self%estimator)) return
+    if(outlier_leaf(self%estimator))then
+      select case(name)
+      case('outlier');ok=.true.
+      case('outlier_score','score');ok=outlier_score_supported(self%estimator)
+      case('component_predict');ok=outlier_method_supported(self%estimator,'predict')
+      case default;ok=outlier_method_supported(self%estimator,name)
+      end select
+      return
+    end if
     select type(model=>self%estimator)
     class is(dense_transformer)
       ok=model%bridge_supports(name);return
@@ -896,6 +944,9 @@ contains
     type(composition_matrix),intent(in)::x
     integer,allocatable::values(:)
     call ready(self,'predict')
+    if(outlier_leaf(self%estimator))then
+      values=int(outlier_response(self%estimator,x,'predict'));return
+    end if
     call require(component_predictor_supported(self%estimator),'frozen estimator has no component response')
     if(kmeans_supported(self%estimator))then
       values=labels_kmeans_storage(self%estimator,x);return
@@ -959,7 +1010,11 @@ contains
     class(frozen_estimator), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
+    type(composition_matrix)::input
     call ready(self,'predict');call require(self%bridge_kind()==1.or.component_predictor_supported(self%estimator),'use predict for a frozen regressor')
+    if(outlier_leaf(self%estimator))then
+      input%dense=x;y=int(outlier_response(self%estimator,input,'predict'));return
+    end if
     if(kmeans_supported(self%estimator))then
       block
         type(composition_matrix)::input
@@ -1061,7 +1116,11 @@ contains
     class(frozen_estimator), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:,:)
+    type(composition_matrix)::input
     call ready(self,'decision_function')
+    if(outlier_leaf(self%estimator))then
+      input%dense=x;y=self%bridge_component_decision(input);return
+    end if
     select type(model=>self%estimator)
     class is(dense_transformer);y=model%bridge_decision(x)
     class default;y=recursive_decisions(model,x=x)

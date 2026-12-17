@@ -6308,3 +6308,9 @@ scikit-learn 1.6.1 `neighbors/_lof.py`, `neighbors/_base.py`, `base.py`,
 `pipeline.py`, `model_selection/_search.py`, and `metrics/_scorer.py`.
 The sklearn BSD-3-Clause notice is retained in LICENSES/scikit-learn-COPYING.
 Typed Fortran composition, clone, storage and parameter adapters are MIT.
+
+Frozen outlier state/response adapters follow scikit-learn 1.6.1
+`frozen/_frozen.py`, `pipeline.py`, `base.py`, and the existing outlier
+estimator contracts. The sklearn BSD-3-Clause notice is retained in
+LICENSES/scikit-learn-COPYING. Typed live-reference, fitted-state and storage
+adapters are MIT contributions.

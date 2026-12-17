@@ -28185,3 +28185,46 @@ Python callable-object semantics, n_jobs, dataframe/feature-name metadata,
 general metadata routing, frozen-outlier wrappers and recoverable fit errors
 remain outside this addition. Sparse/metric combinations retain the underlying
 native/Source restrictions. No new algorithm extensions are introduced here.
+
+
+### FrozenEstimator outlier adapters (2026-12-17)
+
+`frozen_estimator` recognizes fitted IsolationForest, SGDOneClassSVM,
+OneClassSVM, EllipticEnvelope and LocalOutlierFactor targets and forwards their
+feature counts and outlier capabilities. Frozen fit remains a fitted-target
+check and otherwise ignores data, targets and fit weights. Fit_predict and
+fit_transform remain unavailable, including when the unfrozen LOF target
+supports fit_predict. LOF query availability follows its live novelty flag.
+
+Readonly dense predictions/decisions, storage-based response_matrix queries,
+score_samples, component-label/decision bridges and mutable dense/CSR responses
+now delegate to the wrapped outlier. No classifier classes are fabricated.
+EllipticEnvelope default scoring delegates to common weighted accuracy for
+vector/single-column targets, including signed weights; other outliers retain
+no default score. Underlying fitted-storage/query restrictions remain in force
+(e.g. dense-fitted OneClassSVM and tree-fitted LOF do not accept CSR queries).
+
+Pipelines ending in fitted frozen/nested pipeline targets can remain fitted
+and usable after clone without refitting the target. Prediction checks use
+that fitted-state path. Replacing a final frozen wrapper's borrowed target
+with an unfitted estimator also invalidates enclosing pipeline fitted checks. Feature metadata follows a first frozen/nested step
+through its bridge rather than an empty clone cache. Precomputed OneClassSVM
+and LOF tags now propagate through the shared pairwise protocol and frozen
+search adapters. A frozen precomputed model still requires its original query
+column count; ordinary query scorers can therefore fail under pairwise CV
+slicing, as in sklearn. Fitted-statistic callbacks can inspect the sliced
+input without invoking an incompatible query.
+
+The existing sklearn 1.6.1 direct FrozenEstimator GridSearchCV set_params
+return bug is preserved as a native rejection. Pipeline-wrapped searches
+remain usable; the validation records direct-search failures separately from
+successful CV workflows. No numerical outlier algorithms are changed.
+
+Ownership adaptation: native clone() returns a pointer alias to its wrapper.
+Clones stored as independent owned wrapper values retain the borrowed target;
+refitting/mutating that target remains visible. Rebinding one independently
+stored wrapper's estimator pointer does not rebind other wrapper values. Keep
+the target alive. That container-level wrapper-identity/rebinding difference,
+Python metadata/dataframe semantics and recoverable exceptions remain gaps.
+For readonly CSR prediction/decisions use response_matrix or the storage
+bridges; the existing dense public methods and mutable CSR generics remain.

@@ -14,6 +14,7 @@ module sklearn_outlier_bridge
  implicit none
  private
  public::outlier_leaf,outlier_supported,fit_outlier_storage,outlier_response
+ public::outlier_fitted,outlier_features
  public::reset_outlier,set_outlier_parameter,outlier_score_supported,outlier_method_supported,outlier_response_mutable
 contains
  logical function outlier_leaf(model)result(ok)
@@ -25,6 +26,28 @@ contains
   type is(one_class_svm);ok=.true.
   type is(elliptic_envelope);ok=.true.
   type is(local_outlier_factor);ok=.true.
+  end select
+ end function
+ logical function outlier_fitted(model)result(ok)
+  class(*),intent(in)::model
+  ok=.false.
+  select type(model)
+  type is(isolation_forest);ok=allocated(model%estimators_)
+  type is(sgd_one_class_svm);ok=allocated(model%coef_)
+  type is(one_class_svm);ok=allocated(model%support_)
+  type is(elliptic_envelope);ok=allocated(model%location_)
+  type is(local_outlier_factor);ok=allocated(model%negative_outlier_factor_)
+  end select
+ end function
+ integer function outlier_features(model)result(n)
+  class(*),intent(in)::model
+  n=0
+  select type(model)
+  type is(isolation_forest);n=model%n_features_in_
+  type is(sgd_one_class_svm);n=model%n_features_in_
+  type is(one_class_svm);n=model%n_features_in_
+  type is(elliptic_envelope);n=model%n_features_in_
+  type is(local_outlier_factor);n=model%n_features_in_
   end select
  end function
  recursive logical function outlier_supported(model)result(ok)

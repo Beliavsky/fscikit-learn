@@ -362,7 +362,7 @@ contains
     type(composition_matrix),intent(in)::x
     type(composition_matrix)::z,next
     integer::i
-    call require(self%fitted_,'Pipeline is not fitted')
+    call require(self%is_fitted(),'Pipeline is not fitted')
     call require(self%can_inverse(),'Pipeline step has no inverse_transform')
     z=x
     do i=size(self%steps),1,-1
@@ -513,7 +513,7 @@ contains
     logical,intent(in)::include_final
     type(composition_matrix)::z,next
     integer::i,last
-    call require(self%fitted_,'Pipeline is not fitted')
+    call require(self%is_fitted(),'Pipeline is not fitted')
     call require(allocated(self%steps),'Pipeline steps are unallocated')
     call require(size(self%steps)>0,'Pipeline requires at least one step')
     last=size(self%steps);if(.not.include_final)last=last-1
@@ -2495,7 +2495,7 @@ contains
     type(feature_string), optional, intent(in) :: input_features(:)
     type(feature_string), allocatable :: names(:),next(:)
     integer :: i
-    call require(self%fitted_,'Pipeline is not fitted')
+    call require(self%is_fitted(),'Pipeline is not fitted')
     call require(names_supported(self),'Pipeline final estimator has no output feature names')
     names=input_names(self%n_features_in_,input_features,self%feature_names_in_)
     do i=1,size(self%steps)
@@ -2530,9 +2530,20 @@ contains
     if(selected%estimator_kind_==1.and.allocated(self%classes_)) selected%classes_=self%classes_
     if(selected%estimator_kind_==1.and.allocated(self%classes_multi_))selected%classes_multi_=self%classes_multi_
   end function
-  logical function pipeline_is_fitted(self) result(ok)
+  recursive logical function pipeline_is_fitted(self) result(ok)
     class(pipeline), intent(in) :: self
+    integer::i
     ok=self%fitted_
+    if(.not.allocated(self%steps))return
+    do i=size(self%steps),1,-1
+      if(self%steps(i)%action=='passthrough')cycle
+      if(.not.allocated(self%steps(i)%model))return
+      select type(model=>self%steps(i)%model)
+      type is(frozen_estimator);ok=model%is_fitted()
+      type is(pipeline);ok=model%is_fitted()
+      end select
+      return
+    end do
   end function
   recursive logical function pipeline_can_transform(self) result(ok)
     class(pipeline), intent(in) :: self
@@ -2542,15 +2553,22 @@ contains
     class(pipeline), intent(in) :: self
     kind=estimator_kind(self)
   end function
-  integer function pipeline_features(self) result(n)
+  recursive integer function pipeline_features(self) result(n)
     class(pipeline), intent(in) :: self
     n=self%n_features_in_
+    if(.not.allocated(self%steps))return
+    if(size(self%steps)==0)return
+    if(self%steps(1)%action/='model'.or..not.allocated(self%steps(1)%model))return
+    select type(model=>self%steps(1)%model)
+    type is(frozen_estimator);n=model%bridge_features()
+    type is(pipeline);n=model%bridge_features()
+    end select
   end function
   recursive function pipeline_classes(self) result(values)
     class(pipeline), intent(in) :: self
     integer, allocatable :: values(:)
     type(matrix_prediction)::metadata
-    call require(self%fitted_,'Pipeline is not fitted')
+    call require(self%is_fitted(),'Pipeline is not fitted')
     call require(allocated(self%classes_),'Pipeline is not a classifier')
     select type(model=>self%steps(size(self%steps))%model)
     class is(rfe);values=recursive_classes(model)
@@ -2779,7 +2797,7 @@ contains
     logical,intent(in)::include_final
     type(composition_matrix)::z,next
     integer::i,last
-    call require(self%fitted_,'Pipeline is not fitted')
+    call require(self%is_fitted(),'Pipeline is not fitted')
     call require(allocated(self%steps),'Pipeline steps are unallocated')
     call require(size(self%steps)>0,'Pipeline requires at least one step')
     last=size(self%steps);if(.not.include_final)last=last-1

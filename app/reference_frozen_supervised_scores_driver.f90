@@ -33,9 +33,9 @@ program reference_frozen_supervised_scores_driver
  call get_command_argument(2,arg);open(newunit=output,file=trim(arg),status='replace')
  rg%alpha=.5_dp;rg%solver='lsqr';rg%tol=1.e-12_dp
  tr%max_depth=4;tr%random_state=7;fr%n_estimators=3;fr%max_depth=4;fr%random_state=7
- br%n_estimators=3;br%random_state=7;nr%n_neighbors=3
+ br%n_estimators=3;br%random_state=7;nr%n_neighbors=3;nr%algorithm='brute'
  glm%power=1;glm%alpha=.1_dp;glm%link='log';glm%tol=1.e-10_dp;glm%max_iter=1000
- tc%max_depth=4;tc%random_state=7;fc%n_estimators=3;fc%max_depth=4;fc%random_state=7;nc%n_neighbors=3
+ tc%max_depth=4;tc%random_state=7;fc%n_estimators=3;fc%max_depth=4;fc%random_state=7;nc%n_neighbors=3;nc%algorithm='brute'
  select case(k)
  case(1);allocate(base,source=rg)
  case(2);allocate(base,source=tr)

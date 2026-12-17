@@ -1,7 +1,7 @@
 ! Typed Source input-tag dispatch (MIT); sklearn 1.6.1 input_tags.pairwise.
 module sklearn_pairwise_protocol
  use sklearn_transformer_protocol,only:dense_transformer
- use sklearn_svm,only:svc,nu_svc,svr,nu_svr
+ use sklearn_svm,only:svc,nu_svc,svr,nu_svr,one_class_svm
  use sklearn_cluster,only:agglomerative_clustering,affinity_propagation,spectral_clustering
  use sklearn_hdbscan,only:hdbscan
  use sklearn_optics,only:optics
@@ -11,7 +11,7 @@ module sklearn_pairwise_protocol
  use sklearn_spectral,only:spectral_embedding
  use sklearn_tsne,only:tsne
  use sklearn_decomposition,only:kernel_pca
- use sklearn_neighbors,only:kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier,radius_neighbors_regressor
+ use sklearn_neighbors,only:local_outlier_factor,kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier,radius_neighbors_regressor
  use sklearn_neighbor_graph,only:kneighbors_transformer,radius_neighbors_transformer
  implicit none
  private
@@ -26,6 +26,8 @@ contains
   type is(nu_svc);value=model%kernel=='precomputed'
   type is(svr);value=model%kernel=='precomputed'
   type is(nu_svr);value=model%kernel=='precomputed'
+  type is(one_class_svm);value=model%kernel=='precomputed'
+  type is(local_outlier_factor);value=model%metric=='precomputed'.and..not.allocated(model%metric_object)
   type is(spectral_clustering);value=.not.associated(model%affinity_function).and.any(model%affinity==[character(32)::'precomputed','precomputed_nearest_neighbors'])
   type is(affinity_propagation);value=model%affinity=='precomputed'
   type is(agglomerative_clustering);value=model%metric=='precomputed'.and..not.associated(model%metric_function).and..not.associated(model%metric_matrix_function)
