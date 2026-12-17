@@ -28451,3 +28451,78 @@ Limits still include sparse fitting, multioutput fitting, direct COO storage,
 generic search borrowed/None RNG routing, integer population caps/seeds,
 n_jobs/verbose/copy_X controls, dataframe/metadata and recoverable errors.
 This supersedes prior vector-only target/direct-query limitations.
+
+
+## Direct TheilSen bases in RANSAC (2026-12-17)
+
+`ransac_regressor%base_estimator` now accepts a direct `theil_sen_regressor`.
+Set explicit integer/fractional RANSAC `min_samples`, as required by sklearn
+for custom estimators. Constructor cloning preserves TheilSen's six supported
+controls and discards all learned state. Trial fits and the final inlier refit
+borrow RANSAC's one legacy RNG stream, interleaving inner full-population
+shuffles with outer RANSAC sampling. The stored prototype seed is ignored
+for these calls, including a negative stored seed, as sklearn replaces it
+with its RandomState object before fitting. Prototypes are never refitted.
+
+Dense vector/single-column training targets are supported. TheilSen still
+rejects sparse training, multiple output columns and fit-time weights;
+RANSAC rejects weights for this base before any trial. Fitted RANSAC models
+delegate dense/CSR/CSC predictions and vector/column weighted R2 scores to
+the actual fitted TheilSen base. Existing matrix response wrappers represent
+scalar predictions as `(n,1)`. Native direct scoring-weight arguments retain
+the existing convenience convention: the sklearn weighted-score oracle enables
+metadata routing and sets score requests on the original and fitted estimators.
+
+For example, after declaring `type(theil_sen_regressor) :: base` and
+`type(ransac_regressor) :: model`:
+
+```fortran
+base%max_subpopulation=7
+allocate(model%base_estimator,source=base)
+call model%set_min_samples(8)
+model%random_state=42
+call model%fit(x,y)
+```
+
+Eight checked native suites passed. The actual sklearn 1.6.1 oracle covers
+576 configurations: 486 successful two-fit workflows (972 completed RANSAC
+fits) and 90 matching rejections, plus eight additional rejection guards.
+It compares 263,014 scalar fields, 35,578 exact outer subset indices, 67,042
+exact inner subset indices and 4,860 traced trial models. Final inlier masks,
+trial/skip counts, iteration metadata and prototype-preservation flags match
+exactly; continuous errors are at most 1.199040866595169e-14 under unchanged
+3e-8 relative/absolute bounds. Coverage includes both intercept choices,
+three losses including a callback, integer/fractional minima, sampled and
+exhaustive inner fits, capped medians, skipped trials, negative prototype
+seeds, prefitted prototypes and repeated fits. Sklearn's column-target
+broadcast behavior is retained, including its resulting rejection cases.
+Retained checks pass 123 direct TheilSen groups and 720 stream configurations
+(2,040 fits / 150,040 fields, with 43,360 exact indices and 32,640 exact RNG
+observations).
+
+The retained 714-case OLS-RANSAC suite still fails strictly on the same 17
+previously documented zero-threshold cases: 3, 9, 15, 39, 45, 51, 81, 87, 219,
+225, 231, 255, 261, 267, 291, 297 and 303. Source has 599 accepted fits and 115
+rejections, with one accepted Source case still rejected natively. The input
+payload hash and failing-index list are checked against the documented
+qualification. The standalone comparison still exits 1; its report is retained
+without changing its oracle, thresholds, expected outputs or assertions.
+The overall report therefore says `addition_passed_with_known_ols_failures`
+and `source_strict_parity=false`, not that the retained suite passed.
+
+Only 20 production lines were added, audited against 853f028b. Consensus,
+sampling arithmetic and numerical kernels are unchanged. The one owned build
+workspace was resumed after fixing a validation-driver callback signature;
+reference scoring metadata requests were also corrected before the final run.
+Diagnostics remain under `validation/results/ransac_theil/`. Reproduce with
+`validation/build_ransac_theil.py`, then `validation/check_ransac_theil.py`;
+the checker removes its verified binaries after comparisons. Recorded cleanup
+is 452,596,886 logical bytes.
+
+The native fitted base retains its integer constructor seed field; it does
+not expose/store Python's persistent shared RandomState object. Refitting that
+base separately without an explicit stream uses the stored integer seed and
+can reject a negative one. This is an API limitation, not a claim of complete
+Python object-state parity. Generic None/borrowed outer RANSAC routing,
+parallel controls, metadata/dataframes, recoverable errors and the existing
+OLS numerical gaps remain. No new non-sklearn algorithm or estimator name.

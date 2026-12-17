@@ -1727,6 +1727,7 @@ contains
     type(bayesian_ridge)::bayes
     type(ard_regression)::ard
     type(huber_regressor)::huber
+    type(theil_sen_regressor)::theil
     type(quantile_regressor)::quantile
     type(kneighbors_regressor)::knn
     type(radius_neighbors_regressor)::radius
@@ -1768,6 +1769,11 @@ contains
       huber%epsilon=prototype%epsilon;huber%alpha=prototype%alpha;huber%tol=prototype%tol
       huber%max_iter=prototype%max_iter;huber%warm_start=prototype%warm_start
       allocate(model,source=huber)
+    type is(theil_sen_regressor)
+      theil%fit_intercept=prototype%fit_intercept;theil%n_subsamples=prototype%n_subsamples
+      theil%max_subpopulation=prototype%max_subpopulation;theil%max_iter=prototype%max_iter
+      theil%tol=prototype%tol;theil%random_state=prototype%random_state
+      allocate(model,source=theil)
     class is(tweedie_regressor)
       allocate(model,mold=prototype)
       select type(model)
@@ -1961,6 +1967,16 @@ contains
       call require(allocated(x%dense),'ARDRegression RANSAC base requires dense features')
       call require(.not.present(weights),'ARDRegression RANSAC base does not accept sample weights')
       call model%fit(x%dense,y,weights)
+    type is(theil_sen_regressor)
+      call require(allocated(x%dense),'TheilSen RANSAC base requires dense features')
+      call require(size(y,2)==1,'TheilSen RANSAC base requires one target column')
+      call require(.not.present(weights),'TheilSen RANSAC base does not accept sample weights')
+      ! Source replaces the base seed with RANSAC's shared RandomState object.
+      if(present(rng_state))then
+        call model%fit(x%dense,y,random_state=rng_state)
+      else
+        call model%fit(x%dense,y)
+      endif
     class is(dense_transformer)
       call model%bridge_fit_regression(x,y,.not.matrix_target,weights)
     class is(linear_regression)
@@ -2103,6 +2119,7 @@ contains
     type is(bayesian_ridge);values=ransac_scalar_prediction(model,x)
     type is(ard_regression);values=ransac_scalar_prediction(model,x)
     type is(huber_regressor);values=ransac_scalar_prediction(model,x)
+    type is(theil_sen_regressor);values=ransac_scalar_prediction(model,x)
     class is(tweedie_regressor);values=ransac_scalar_prediction(model,x)
     class is(dense_transformer)
       response=model%bridge_response_readonly(x,'predict');values=response%values
@@ -2162,6 +2179,7 @@ contains
     type is(bayesian_ridge);value=ransac_scalar_r2(model,x,y,weights)
     type is(ard_regression);value=ransac_scalar_r2(model,x,y,weights)
     type is(huber_regressor);value=ransac_scalar_r2(model,x,y,weights)
+    type is(theil_sen_regressor);value=ransac_scalar_r2(model,x,y,weights)
     class is(dense_transformer)
       value=model%bridge_score_readonly(x,y,weights,.not.matrix_target)
     class is(linear_regression)
@@ -2225,6 +2243,8 @@ contains
         call require(.not.present(sample_weight),'RANSAC neighbor base does not accept sample weights')
       type is(ard_regression)
         call require(.not.present(sample_weight),'ARDRegression RANSAC base does not accept sample weights')
+      type is(theil_sen_regressor)
+        call require(.not.present(sample_weight),'TheilSen RANSAC base does not accept sample weights')
       end select
       select type(worker)
       type is(linear_regression)

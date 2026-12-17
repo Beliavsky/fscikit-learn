@@ -30287,3 +30287,64 @@ remaining sparse-fit, multioutput, COO, RNG routing, integer constructor,
 parallel/verbose/copy_X, metadata/dataframe and recoverable-error limitations.
 No new estimator name or non-sklearn algorithm. No push; scratch untouched.
 The full sklearn translation goal remains active and incomplete.
+
+
+## 2026-12-17 - Direct TheilSen RANSAC base with interleaved RNG
+
+Continued from 853f028b. Added exactly 20 production lines: fresh TheilSen
+constructor cloning, shared legacy-stream training, scalar prediction/R2
+routing and early fit-weight rejection. Trial fits and the final inlier refit
+consume the same RNG as outer RANSAC sampling; prototype integer seeds,
+including negative ones, are overridden for those calls. Dense vector/column
+targets work, with dense/CSR/CSC query delegation. The consensus loop, samplers,
+solvers and every other kernel reconstruct unchanged against 853f028b.
+
+The first consumer compiled production but exposed an allocatable-versus-
+explicit-result mismatch in the validation-driver loss callback. Corrected
+only the driver and resumed the same owned workspace. All eight suites passed:
+RANSAC TheilSen, controls, bases, Ridge streams, coordinate bases, direct
+TheilSen, TheilSen storage and constructor search. The first oracle attempts
+exposed sklearn's score metadata requirements; configured requests on both
+original/fitted estimators within a score-only metadata-routing context.
+The fitting context stays metadata-routing=false. Both diagnostic JSON/log
+records and the initial compile report are retained; no numeric bounds changed.
+
+Pinned Python 3.13.3 / sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 actual oracle:
+576 configurations, 486 successful two-fit workflows / 972 completed outer
+fits, 90 matching failures plus eight extra Source/native rejection guards.
+Compared 263,014 scalar fields, including 35,578 exact outer indices, 67,042
+exact inner indices and 4,860 traced trial models (including guard traces).
+Inlier masks, trial/skip/iteration metadata and prototype-preservation flags
+are exact. Maximum continuous absolute error 1.199040866595169e-14 under
+unchanged rtol=atol=3e-8. Both intercept choices, three losses (one callback),
+integer/fractional min_samples, exhaustive/sampled TheilSen fits, capped median
+iterations, skipped data/model trials, prefitted prototypes, negative base
+seeds, repeated fits and final refits are covered. Native column residual
+broadcasting preserves actual sklearn behavior and its rejected cases.
+
+Retained TheilSen: 123 direct groups and 720 stream configurations / 2,040
+fits / 150,040 fields, 43,360 exact indices, 32,640 exact RNG observations,
+max continuous error 5.329070518200751e-15. The strict 714-case OLS-RANSAC
+suite reproduces all 17 previously documented zero-threshold differences:
+3, 9, 15, 39, 45, 51, 81, 87, 219, 225, 231, 255, 261, 267, 291, 297, 303.
+Source has 599 accepted fits / 115 rejections; native rejects one accepted
+Source case. Its input payload hash remains
+934b613d2a07c4beff68cdf2c5153dd8f27ddd6119ccbca5801f3fed9cfc0fea.
+The standalone suite still exits 1, with its untouched expected outputs,
+thresholds and assertions. Added explicit qualification using tracked
+verify_csc_ransac.py and coverage history. Final report status is
+addition_passed_with_known_ols_failures; source_strict_parity is false.
+No claim is made that these 17 failures passed or were fixed.
+
+All final package/helper/binary hashes froze during comparisons. The owned
+workspace, twelve checked executables and loose data were removed after
+canonical-path/no-reparse/hash checks: 452,596,886 logical bytes recorded.
+No task-prefixed Temp directories remain. Validation reports and failure
+diagnostics remain under validation/results/ransac_theil. Scratch untouched.
+
+Documented native fitted-base integer seed versus persistent Python shared
+RandomState limitation, score-request convention, sparse/multioutput/weights,
+generic RNG None/stream routing, parallel/metadata/dataframe/recoverable-error
+and existing OLS gaps. No new estimator name or non-sklearn algorithm. Root
+MIT and existing BSD notices are retained. No push. Full translation remains
+incomplete and the original active goal is unchanged.
