@@ -1,7 +1,7 @@
 ! make_scorer / _get_response_values: sklearn 1.6.1 (BSD-3-Clause).
 ! Typed callbacks and owned parameter storage are original MIT integration.
 module sklearn_metric_scorers
- use sklearn_outlier_bridge,only:outlier_supported
+ use sklearn_outlier_bridge,only:outlier_supported,outlier_method_supported
  use sklearn_transformer_protocol,only:dense_transformer
  use sklearn_common,only:dp,require,label_index
  use sklearn_parameter_space,only:parameter_set,parameter_value
@@ -84,13 +84,13 @@ contains
   class(*),intent(in)::model
   character(*),intent(in)::method
   ok=.false.
+  if(outlier_supported(model))then
+   ok=outlier_method_supported(model,method);return
+  end if
   if(method=='predict')then
    ok=.true.;return
   end if
   if(method/='predict_proba'.and.method/='decision_function')return
-  if(outlier_supported(model))then
-   ok=method=='decision_function';return
-  end if
   select type(model)
   type is(pipeline)
    if(allocated(model%steps))then
@@ -153,7 +153,8 @@ contains
   method=self%selected_method(model)
   classifier=matrix_model_classifier(model).or.search_classifier(model)
   if(outlier_supported(model))then
-   call require(method=='predict'.or.method=='decision_function','outlier scorer requires predict or decision_function')
+   call require((method=='predict'.or.method=='decision_function').and.outlier_method_supported(model,method), &
+    'outlier scorer requires an available predict or decision_function')
   else if(.not.classifier)then
    call require(method=='predict','regressor scorer response_method must be predict')
   end if

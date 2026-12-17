@@ -1,7 +1,7 @@
 ! Sequential Pipeline contracts: sklearn 1.6.1 pipeline.py (BSD-3-Clause).
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
-  use sklearn_outlier_bridge,only:outlier_leaf,outlier_supported,outlier_score_supported,fit_outlier_storage,outlier_response
+  use sklearn_outlier_bridge,only:outlier_leaf,outlier_method_supported,outlier_response_mutable,outlier_supported,outlier_score_supported,fit_outlier_storage,outlier_response
   use sklearn_embedding_composition,only:embedding_supported,embedding_fit_map
   use sklearn_linear_model,only:regressor_prediction_rank
   use sklearn_tree,only:decision_tree_regressor
@@ -1324,7 +1324,7 @@ contains
   end function
   recursive logical function final_fit_supported(model)result(ok)
     class(*),intent(in)::model
-    ok=transform_supported(model).or.estimator_kind(model)>0.or.component_predictor_supported(model).or.transductive_supported(model).or.manifold_fit_supported(model)
+    ok=transform_supported(model).or.estimator_kind(model)>0.or.component_predictor_supported(model).or.transductive_supported(model).or.manifold_fit_supported(model).or.outlier_leaf(model)
     select type(model)
     type is(kernel_density);ok=.true.
     type is(pipeline);ok=model%bridge_supports('fit')
@@ -2589,7 +2589,7 @@ contains
         select type(model=>self%steps(n)%model)
         type is(pipeline);ok=model%bridge_supports('fit_predict')
         type is(birch);ok=.true.
-        class default;ok=mixture_supported(model).or.kmeans_supported(model).or.transductive_supported(model).or.outlier_leaf(model)
+        class default;ok=mixture_supported(model).or.kmeans_supported(model).or.transductive_supported(model).or.outlier_method_supported(model,'fit_predict')
         end select
       end if
     case('predict');ok=estimator_kind(self)>0.or.self%bridge_supports('component_predict')
@@ -2614,7 +2614,7 @@ contains
       type is(kneighbors_classifier);ok=name=='predict_proba'
       class default
         if(outlier_leaf(model))then
-          ok=name=='decision_function';return
+          ok=name=='decision_function'.and.outlier_method_supported(model,name);return
         end if
         ok=matrix_classifier_method(model,name)
       end select
@@ -3304,7 +3304,7 @@ contains
     type(composition_matrix),intent(in)::x
     real(dp),allocatable::values(:)
     if(outlier_leaf(model))then
-      values=outlier_response(model,x,'predict');return
+      values=outlier_response_mutable(model,x,'predict');return
     end if
     select type(model)
     type is(pipeline);values=predict_storage_core_mutable(model,x)
@@ -3330,7 +3330,7 @@ contains
     character(*),intent(in)::method
     type(matrix_prediction)::response
     if(outlier_leaf(model))then
-      response%values=reshape(outlier_response(model,x,method),[x%n_rows(),1]);response%vector_response=.true.;return
+      response%values=reshape(outlier_response_mutable(model,x,method),[x%n_rows(),1]);response%vector_response=.true.;return
     end if
     select type(model)
     type is(pipeline);response=response_storage_core_mutable(model,x,method)

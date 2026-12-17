@@ -6302,3 +6302,9 @@ scikit-learn 1.6.1 `covariance/_elliptic_envelope.py`, `base.py`, `pipeline.py`,
 `model_selection/_search.py` and `metrics/_classification.py`. The upstream
 BSD-3-Clause notice remains in LICENSES/scikit-learn-COPYING. Typed Fortran
 adapters are MIT contributions.
+
+LocalOutlierFactor composition and mode-dependent method adapters follow
+scikit-learn 1.6.1 `neighbors/_lof.py`, `neighbors/_base.py`, `base.py`,
+`pipeline.py`, `model_selection/_search.py`, and `metrics/_scorer.py`.
+The sklearn BSD-3-Clause notice is retained in LICENSES/scikit-learn-COPYING.
+Typed Fortran composition, clone, storage and parameter adapters are MIT.

@@ -1,6 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
-  use sklearn_outlier_bridge,only:outlier_leaf,outlier_supported,outlier_score_supported,fit_outlier_storage,outlier_response,reset_outlier,set_outlier_parameter
+  use sklearn_outlier_bridge,only:outlier_leaf,outlier_method_supported,outlier_supported,outlier_score_supported,fit_outlier_storage,outlier_response,reset_outlier,set_outlier_parameter
   use sklearn_embedding_composition,only:reset_embedding,set_embedding_parameter
   use sklearn_tree_embedding,only:random_trees_embedding
   use sklearn_frozen,only:frozen_estimator
@@ -73,6 +73,7 @@ module sklearn_search_adapters
   use sklearn_quantile_transform,only:quantile_transformer
   use sklearn_function_transformer,only:function_transformer
   use sklearn_nu_classification,only:reset_nu_svc_fit
+  use sklearn_outlier,only:local_outlier_factor
   use sklearn_kernel_svm,only:one_class_svm
   use sklearn_svm, only: svc,linear_svc,nu_svc,reset_svc_fit,svr,nu_svr,linear_svr
   use sklearn_kernel_ridge,only:kernel_ridge
@@ -113,6 +114,7 @@ contains
     type is(svr);pairwise=model%kernel=='precomputed'
     type is(nu_svr);pairwise=model%kernel=='precomputed'
     type is(one_class_svm);pairwise=model%kernel=='precomputed'
+    type is(local_outlier_factor);pairwise=model%metric=='precomputed'.and..not.allocated(model%metric_object)
     type is(svc);pairwise=model%kernel=='precomputed'
     type is(nu_svc);pairwise=model%kernel=='precomputed'
     type is(kernel_ridge);pairwise=model%kernel=='precomputed'
@@ -1940,7 +1942,7 @@ contains
   recursive logical function has_decision(model) result(available)
     class(*), intent(in) :: model
     if(outlier_leaf(model))then
-      available=.true.;return
+      available=outlier_method_supported(model,'decision_function');return
     end if
     select type(model)
     type is(bagging_classifier);available=bagging_has_decision(model)

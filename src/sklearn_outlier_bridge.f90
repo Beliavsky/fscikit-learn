@@ -1,4 +1,4 @@
-! sklearn 1.6.1 IsolationForest, SGDOneClassSVM, OneClassSVM, EllipticEnvelope and composition contracts (BSD).
+! sklearn 1.6.1 IsolationForest, SGDOneClassSVM, OneClassSVM, EllipticEnvelope, LocalOutlierFactor and composition contracts (BSD).
 ! Typed outlier capabilities, owned storage and clone adapters are MIT.
 module sklearn_outlier_bridge
  use sklearn_common,only:dp,require
@@ -6,13 +6,15 @@ module sklearn_outlier_bridge
  use sklearn_sgd_one_class,only:sgd_one_class_svm
  use sklearn_kernel_svm,only:one_class_svm
  use sklearn_robust_covariance,only:elliptic_envelope
+ use sklearn_outlier,only:local_outlier_factor
+ use sklearn_neighbor_metric_params,only:neighbor_metric_parameters
  use sklearn_transformer_protocol,only:dense_transformer
  use sklearn_feature_storage,only:composition_matrix
  use sklearn_parameter_space,only:parameter_value
  implicit none
  private
  public::outlier_leaf,outlier_supported,fit_outlier_storage,outlier_response
- public::reset_outlier,set_outlier_parameter,outlier_score_supported
+ public::reset_outlier,set_outlier_parameter,outlier_score_supported,outlier_method_supported,outlier_response_mutable
 contains
  logical function outlier_leaf(model)result(ok)
   class(*),intent(in)::model
@@ -22,6 +24,7 @@ contains
   type is(sgd_one_class_svm);ok=.true.
   type is(one_class_svm);ok=.true.
   type is(elliptic_envelope);ok=.true.
+  type is(local_outlier_factor);ok=.true.
   end select
  end function
  recursive logical function outlier_supported(model)result(ok)
@@ -29,6 +32,20 @@ contains
   ok=outlier_leaf(model)
   select type(model)
   class is(dense_transformer);ok=model%bridge_supports('outlier')
+  end select
+ end function
+ recursive logical function outlier_method_supported(model,method)result(ok)
+  class(*),intent(in)::model
+  character(*),intent(in)::method
+  ok=outlier_leaf(model).and.any(method==[character(20)::'predict','decision_function','score_samples','fit_predict'])
+  select type(model)
+  type is(local_outlier_factor)
+   select case(method)
+   case('predict','decision_function','score_samples');ok=model%novelty
+   case('fit_predict');ok=.not.model%novelty
+   case default;ok=.false.
+   end select
+  class is(dense_transformer);ok=model%bridge_supports(method)
   end select
  end function
  recursive logical function outlier_score_supported(model)result(ok)
@@ -98,6 +115,22 @@ contains
    else
     call model%fit(x%dense)
    end if
+  type is(local_outlier_factor)
+   call require(.not.present(sample_weight),'LocalOutlierFactor fit has no sample_weight parameter')
+   if(allocated(x%dense))then
+    if(present(labels))then
+     labels=model%fit_predict(x%dense)
+    else
+     call model%fit(x%dense)
+    end if
+   else
+    call require(allocated(x%sparse),'outlier bridge input is unallocated')
+    if(present(labels))then
+     labels=model%fit_predict(x%sparse)
+    else
+     call model%fit(x%sparse)
+    end if
+   end if
   class default;call require(.false.,'unsupported outlier estimator')
   end select
  end subroutine
@@ -166,7 +199,52 @@ contains
    case('score_samples');values=model%score_samples(x%dense)
    case default;call require(.false.,'outlier estimator has no requested response')
    end select
+  type is(local_outlier_factor)
+   call require(outlier_method_supported(model,method),'LocalOutlierFactor response unavailable for novelty mode')
+   if(allocated(x%dense))then
+    select case(method)
+    case('predict');values=real(model%predict(x%dense),dp)
+    case('decision_function');values=model%decision_function(x%dense)
+    case('score_samples');values=model%score_samples(x%dense)
+    case default;call require(.false.,'outlier estimator has no requested response')
+    end select
+   else
+    call require(allocated(x%sparse),'outlier bridge input is unallocated')
+    select case(method)
+    case('predict');values=real(model%predict(x%sparse),dp)
+    case('decision_function');values=model%decision_function(x%sparse)
+    case('score_samples');values=model%score_samples(x%sparse)
+    case default;call require(.false.,'outlier estimator has no requested response')
+    end select
+   end if
   class default;call require(.false.,'unsupported outlier estimator')
+  end select
+ end function
+ function outlier_response_mutable(model,x,method)result(values)
+  class(*),intent(inout)::model
+  type(composition_matrix),intent(in)::x
+  character(*),intent(in)::method
+  real(dp),allocatable::values(:)
+  select type(model)
+  type is(local_outlier_factor)
+   call require(outlier_method_supported(model,method),'LocalOutlierFactor response unavailable for novelty mode')
+   if(allocated(x%dense))then
+    select case(method)
+    case('predict');values=real(model%predict_mutable(x%dense),dp)
+    case('decision_function');values=model%decision_function_mutable(x%dense)
+    case('score_samples');values=model%score_samples_mutable(x%dense)
+    case default;call require(.false.,'outlier estimator has no requested response')
+    end select
+   else
+    call require(allocated(x%sparse),'outlier bridge input is unallocated')
+    select case(method)
+    case('predict');values=real(model%predict_mutable(x%sparse),dp)
+    case('decision_function');values=model%decision_function_mutable(x%sparse)
+    case('score_samples');values=model%score_samples_mutable(x%sparse)
+    case default;call require(.false.,'outlier estimator has no requested response')
+    end select
+   end if
+  class default;values=outlier_response(model,x,method)
   end select
  end function
  subroutine reset_outlier(model,handled)
@@ -175,6 +253,7 @@ contains
   type(sgd_one_class_svm)::fresh
   type(one_class_svm)::kernel_fresh
   type(elliptic_envelope)::envelope_fresh
+  type(local_outlier_factor)::lof_fresh
   handled=.true.
   select type(model)
   type is(isolation_forest)
@@ -204,6 +283,13 @@ contains
    envelope_fresh%support_fraction=model%support_fraction;envelope_fresh%random_state=model%random_state
    envelope_fresh%contamination=model%contamination
    model=envelope_fresh
+  type is(local_outlier_factor)
+   lof_fresh%n_neighbors=model%n_neighbors;lof_fresh%leaf_size=model%leaf_size
+   lof_fresh%contamination=model%contamination;lof_fresh%p=model%p
+   lof_fresh%metric=model%metric;lof_fresh%algorithm=model%algorithm;lof_fresh%novelty=model%novelty
+   lof_fresh%metric_params=model%metric_params
+   if(allocated(model%metric_object))lof_fresh%metric_object=model%metric_object%parameter_copy()
+   model=lof_fresh
   class default;handled=.false.
   end select
  end subroutine
@@ -296,6 +382,34 @@ contains
     end if
    case('random_state');model%random_state=value%as_integer()
    case('contamination');model%contamination=value%as_real()
+   case default;handled=.false.
+   end select
+  type is(local_outlier_factor)
+   select case(name)
+   case('n_neighbors');model%n_neighbors=value%as_integer()
+   case('leaf_size');model%leaf_size=value%as_integer()
+   case('p');model%p=value%as_real()
+   case('algorithm');model%algorithm=value%as_text()
+   case('novelty');model%novelty=value%as_logical()
+   case('metric')
+    if(value%kind==9)then
+     model%metric_object=value%as_distance_metric()
+    else
+     model%metric=value%as_text()
+     if(allocated(model%metric_object))deallocate(model%metric_object)
+    end if
+   case('metric_params')
+    if(value%kind==5)then
+     model%metric_params=neighbor_metric_parameters()
+    else
+     model%metric_params=value%as_neighbor_metric_parameters()
+    end if
+   case('contamination')
+    if(value%kind==4)then
+     call require(value%as_text()=='auto','LocalOutlierFactor contamination text must be auto');model%contamination=-1
+    else
+     model%contamination=value%as_real()
+    end if
    case default;handled=.false.
    end select
   class default;handled=.false.

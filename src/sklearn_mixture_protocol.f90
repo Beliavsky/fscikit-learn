@@ -1,6 +1,6 @@
 ! Internal component-response capabilities, distinct from classifier tags (MIT).
 module sklearn_mixture_protocol
- use sklearn_outlier_bridge,only:outlier_supported
+ use sklearn_outlier_bridge,only:outlier_method_supported
  use sklearn_cluster,only:mean_shift,affinity_propagation
  use sklearn_kmeans_search,only:kmeans_supported
  use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
@@ -27,7 +27,7 @@ contains
  end function
  recursive logical function component_predictor_supported(model)result(ok)
   class(*),intent(in)::model
-  ok=mixture_supported(model).or.kmeans_supported(model).or.outlier_supported(model)
+  ok=mixture_supported(model).or.kmeans_supported(model).or.outlier_method_supported(model,'predict')
   select type(model)
   type is(affinity_propagation);ok=.true.
   type is(mean_shift);ok=.true.

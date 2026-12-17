@@ -28139,3 +28139,49 @@ Pipeline-wrapped default scoring uses actual sklearn default scoring.
 
 Dataframe/feature-name semantics, metadata routing, arbitrary fit-parameter
 routing and recoverable fitting exceptions remain outside this addition.
+
+
+### LocalOutlierFactor pipeline and model-selection adapters (2026-12-17)
+
+`local_outlier_factor` can be the final model in dense/CSR pipelines,
+including nested pipelines, for fit and ignored valid targets. Final fit-time
+sample weights are rejected as in sklearn. Training mode (novelty=false)
+exposes fit_predict and suppresses predict, decision_function and score_samples.
+Novelty mode exposes these query methods and suppresses fit_predict. The
+outlier marker is present in both modes, independently of classifier tags.
+Neither mode has a default score, predict_proba or transform method.
+
+Readonly pipeline query responses delegate to the existing native methods;
+mutable prediction/decision responses reach the mutable LOF query methods,
+including dense and CSR metric-state ownership. Predictions use real -1/+1
+labels in the generic pipeline interface and integer labels in predict_class.
+Decision_function returns one response column. Availability follows the live
+novelty constructor flag, including changes on a fitted model. Fitted training
+negative_outlier_factor_ and score_samples(X_train) have different neighbor
+semantics; query scoring is a novelty-mode operation.
+
+Typed root/nested setters cover n_neighbors, algorithm, leaf_size, metric, p,
+metric_params, contamination and novelty. Metric accepts a string or an owned
+DistanceMetric value; string assignment clears a previous metric object.
+Metric_params accepts param() for None or typed neighbor_metric_parameters;
+contamination accepts auto or a number. Clone reconstructs all constructor
+controls and parameter-copies the metric object, discarding dense/CSR training
+storage, private query state, fitted metric snapshots, distances, local
+reachability densities, negative factors and fitted counters.
+
+Precomputed distances advertise pairwise input tags for CV train/train and
+test/train slicing, including one-step and nested pipelines. Explicit zero
+edges are retained in the sparse precomputed validation fixtures. Ordinary
+preceding scalers do not advertise a precomputed-input tag.
+
+Novelty search supports explicit callbacks, accuracy, ROC AUC and average
+precision through the shared response/cache path. Training-mode searches need
+a suitable explicit scorer; the validation callback reads fitted negative
+factors without inventing a query method. Metric scorers now reject unavailable
+predict/decision methods before preparing a response, including training-mode
+ROC AUC. The numerical LOF/neighbor algorithms are unchanged.
+
+Python callable-object semantics, n_jobs, dataframe/feature-name metadata,
+general metadata routing, frozen-outlier wrappers and recoverable fit errors
+remain outside this addition. Sparse/metric combinations retain the underlying
+native/Source restrictions. No new algorithm extensions are introduced here.

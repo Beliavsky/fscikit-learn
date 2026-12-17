@@ -1,7 +1,7 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
-  use sklearn_outlier_bridge,only:outlier_leaf,outlier_response,reset_outlier
+  use sklearn_outlier_bridge,only:outlier_leaf,outlier_method_supported,outlier_response,reset_outlier
   use sklearn_embedding_composition,only:embedding_supported,embedding_fit_map,embedding_map,embedding_names,reset_embedding
   use sklearn_cluster,only:feature_agglomeration
   use sklearn_density,only:kernel_density
@@ -157,7 +157,7 @@ contains
     class(*),intent(in)::model
     ok=.false.
     if(outlier_leaf(model))then
-      ok=.true.;return
+      ok=outlier_method_supported(model,'score_samples');return
     end if
     select type(model)
     type is(kernel_density);ok=.true.
