@@ -41,3 +41,15 @@ and license hashes. The same retained LAPACK BSD license applies. Reproduce
 with validation/import_eigh_lapack.py; existing adapted dependencies are not
 rewritten. The typed adapter requests all eigenvectors in ascending order,
 uses the lower triangle and preserves caller inputs and complete IEEE status.
+
+DGELSS/DRSCL and private QR/bidiagonal Householder callers are retained for TheilSen subset least squares.
+GELSS-PROVENANCE.json records the pinned LAPACK 3.12.0 source archive and
+converted hashes. Reproduce with validation/import_gelss_lapack.py. Existing
+adapted dependencies remain unchanged; the same LAPACK BSD license applies.
+
+The private TheilSen Householder path uses a Fortran transcription of the
+OpenBLAS 0.3.28 x86-64 extended-precision NRM2 accumulation. Shared reference
+DNRM2 and existing factorization callers are unchanged. NRM2-PROVENANCE.json
+and OPENBLAS-NRM2-LICENSE retain source hashes and BSD conditions. The pinned Windows norm uses 53-bit significand rounding with a wide exponent;
+a selected_real_kind(33,300) intermediate reproduces these rounding points. Other
+compiler/architecture numerical differences remain subject to validation.

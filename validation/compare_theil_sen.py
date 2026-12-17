@@ -1,12 +1,12 @@
-"""TheilSenRegressor reference checks, with explicit native sampling inputs."""
+"""TheilSenRegressor reference checks, with actual seeded sklearn sampling."""
 from pathlib import Path
+import argparse
 import json
 import subprocess
 import warnings
 import numpy as np
 import sklearn
 from sklearn.linear_model import TheilSenRegressor
-from sklearn.linear_model._theil_sen import _lstsq, _spatial_median, _breakdown_point
 from sklearn.metrics import r2_score
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +14,9 @@ RESULTS = ROOT / "validation" / "results"
 
 
 def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--executable',type=Path);parser.add_argument('--report',type=Path,default=RESULTS/'theil_sen_report.json');args=parser.parse_args()
+    args.report.parent.mkdir(parents=True,exist_ok=True)
+    folder=args.report.parent
     RESULTS.mkdir(exist_ok=True)
     checks = []
     for seed, n, p in ((7, 12, 2), (42, 13, 3), (2026, 14, 4)):
@@ -21,13 +24,16 @@ def main():
         x = rng.normal(size=(n, p))
         y = x @ np.linspace(.5, 1.5, p)+.7+rng.normal(scale=.03, size=n)
         y[:2] += [7, -6]
-        data, output = RESULTS/f"theil_{seed}.txt", RESULTS/f"theil_actual_{seed}.txt"
+        data, output = folder/f"retained_theil_{seed}.in", folder/f"retained_theil_{seed}.out"
         with data.open("w") as stream:
             stream.write(f"{n} {p}\n")
             np.savetxt(stream, np.column_stack([x, y]), fmt="%.17g")
-        subprocess.run(["fpm", "run", "--flag", "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow",
-                        "--target", "reference_theil_sen_driver", "--", str(data), str(output)],
-                       cwd=ROOT, check=True)
+        if args.executable:
+            subprocess.run([str(args.executable.resolve()),str(data.resolve()),str(output.resolve())],cwd=ROOT,check=True)
+        else:
+            subprocess.run(["fpm", "run", "--flag", "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow",
+                            "--target", "reference_theil_sen_driver", "--", str(data), str(output)],
+                           cwd=ROOT, check=True)
         actual = {}
         for line in output.read_text().splitlines():
             name, *values = line.split()
@@ -52,22 +58,16 @@ def main():
             query = train+.137
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                if j == 8:
-                    # Native and NumPy random streams differ. Validate the
-                    # same selected row subsets using sklearn's own solvers.
-                    indices = actual["sampled_subsets"].reshape((17, p+1), order="F").astype(int)-1
-                    assert np.all((indices >= 0) & (indices < n))
-                    assert all(len(np.unique(row)) == p+1 for row in indices)
-                    weights = _lstsq(train, y, indices, True)
-                    n_iter, center = _spatial_median(weights, max_iter=2000, tol=1e-8)
-                    intercept, coef = center[0], center[1:]
-                    count, subsamples = 17, p+1
-                    breakdown = _breakdown_point(n, subsamples)
-                else:
-                    model = TheilSenRegressor(**options).fit(train, y)
-                    coef, intercept, n_iter = model.coef_, model.intercept_, model.n_iter_
-                    count, breakdown = model.n_subpopulation_, model.breakdown_
-                    subsamples = options.get("n_subsamples", min(train.shape[1]+int(model.fit_intercept), n))
+                if j==8:options['max_subpopulation']=17
+                model=TheilSenRegressor(**options).fit(train,y)
+                coef,intercept,n_iter=model.coef_,model.intercept_,model.n_iter_
+                count,breakdown=model.n_subpopulation_,model.breakdown_
+                subsamples=options.get('n_subsamples',min(train.shape[1]+int(model.fit_intercept),n))
+                if j==8:
+                    source_rng=np.random.RandomState(31)
+                    indices=np.array([source_rng.choice(n,size=p+1,replace=False) for _ in range(17)])+1
+                    np.testing.assert_array_equal(actual['sampled_subsets'],indices.ravel(order='F'))
+                    checks.append(dict(seed=seed,api='sampled_subsets',passed=True))
             prediction = train @ coef+intercept
             expected.update({f"theil{j}_coef": coef,
                              f"theil{j}_parameters": [intercept, breakdown, count, subsamples, n_iter],
@@ -79,7 +79,7 @@ def main():
                                        atol=2e-7, rtol=2e-7, err_msg=f"{seed} {name}")
             checks.append(dict(seed=seed, api=name, passed=True))
         print(f"PASS TheilSenRegressor seed={seed}", flush=True)
-    (RESULTS/"theil_sen_report.json").write_text(json.dumps(
+    args.report.write_text(json.dumps(
         dict(sklearn_version=sklearn.__version__, checks=checks), indent=2)+"\n")
     print(f"{len(checks)} Theil-Sen comparisons passed against sklearn {sklearn.__version__}")
 

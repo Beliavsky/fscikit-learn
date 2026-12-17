@@ -28298,3 +28298,69 @@ prefitted prototypes, binary multilabel classification and multioutput
 regression through bare, dense, CSR and nested CSR pipelines. Generic RNG
 objects/None random_state, non-integer class-label types, full metadata
 routing and recoverable exceptions remain gaps. No new estimator is added.
+
+
+### TheilSen sampling, random streams and subset solver (2026-12-17)
+
+`theil_sen_regressor` sampled fits now use the existing NumPy-compatible
+legacy RandomState. Each selected subset takes the first n_subsamples
+indices of a complete shuffled population, preserving draws consumed by
+the discarded tail. Scalar random_state seeds restart on each fit and
+reject negative values. Fitting no longer seeds or consumes Fortran's
+intrinsic global RNG. Exhaustive enumeration consumes no stream draws.
+
+A caller-owned initialized `legacy_random_state` can be passed explicitly:
+
+```fortran
+call rng%seed(42)
+call model%fit(x, y, random_state=rng)
+call model%fit(x, y, random_state=rng)
+```
+
+This overload advances the supplied stream and overrides the model's integer
+seed for that call. Existing cached Gaussian state is preserved. To initialize
+a seed beyond the signed integer range, use `seed_legacy_uint32` with an
+int64 seed. The usual fit interface still uses the native integer seed field.
+The default integer seed 0 remains a native adaptation of Python's default
+None/global-generator behavior; no implicit Python-style global RNG is added.
+
+Subset least squares now uses retained LAPACK 3.12.0 GELSS with SciPy 1.15.3's
+default rcond=-1 and default workspace formula. This replaces the earlier
+Jacobi pseudoinverse/cutoff and matters for rank-deficient subsets. Solver
+workspace panels are bounded and caller IEEE flags/modes are restored.
+Fitted feature and target counts are updated. The modified-Weiszfeld median
+and exhaustive enumeration remain unchanged. The solver is an internal BSD
+dependency; original adapters remain MIT and need no external BLAS installation.
+Dense real64, single-target fitting and existing parameter restrictions remain;
+sample weights, parallel controls, generic search parameters, full metadata
+routing and recoverable Python exceptions are not added by this change.
+Numerical agreement is validated at declared tolerances, not universal
+bitwise equivalence of coefficients on arbitrary ill-conditioned data.
+
+TheilSen dense prediction additionally uses the existing NumPy-compatible
+C-order matrix-vector adapter. This preserves cancellation behavior for
+large opposing coefficients; prediction paths for other regressors are unchanged.
+
+The private TheilSen GELSS Householder path additionally follows the pinned
+OpenBLAS extended norm accumulation, which can affect rank decisions at a
+small singular-value cutoff. Shared LAPACK callers and reference DNRM2 stay
+unchanged. Matching 80-bit arithmetic is available on the pinned gfortran;
+other compiler/architecture behavior requires its own numerical validation.
+
+The pinned Windows OpenBLAS norm specifically uses four accumulators with
+53-bit significand rounding and extended exponent range. The private
+transcription reproduces those rounding points using a wide intermediate;
+it does not substitute full 80-bit mantissa precision. A reference-norm
+fallback is used when the required intermediate kind is unavailable.
+
+The modified-Weiszfeld formula is preserved, while its numerical reductions
+now follow NumPy fast-axis/pairwise sums and the pinned SciPy vector norm.
+This includes the reciprocal-norm denominator, whose accumulation order
+can otherwise change a capped fit by one ulp and alter cancelled predictions.
+
+Final validation of the combined TheilSen path passed 720 configurations
+(2,040 successful fits and 40 matching rejected workflows), with exact
+subset indices, integer RNG observations and fitted iteration metadata.
+Maximum continuous difference was 5.33e-15 on the pinned toolchain. This
+final implementation supersedes the earlier compiler-RNG and Jacobi-solver
+notes; arbitrary compiler/backend bitwise equivalence is not claimed.

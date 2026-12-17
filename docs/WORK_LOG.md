@@ -30143,3 +30143,58 @@ The 441-file owned workspace, nine hash-verified executables and loose
 comparison files were removed: 446,864,209 logical bytes. Reports/logs
 remain; scratch files were untouched. Root MIT license remains unchanged,
 BSD attribution retained, and API/coverage limits documented. No push.
+
+
+2026-12-17: TheilSen sampling, GELSS and numerical reduction alignment
+Baseline 96efd878. Replaced intrinsic-global RNG seeding/partial sampling
+with NumPy-compatible complete permutation draws. Added caller-owned
+legacy_random_state fit overload, scalar-seed validation and fitted feature/
+target metadata. Repeated scalar fits restart; streams advance; exhaustive
+fits consume no draws. Source indices are captured from actual sklearn
+_lstsq calls and never taken from native outputs to construct the oracle.
+
+Reference validation exposed solver and arithmetic gaps beyond sampling.
+The old Jacobi pseudoinverse yielded 14 median iterations versus Source 134
+on a singular case. Imported pinned LAPACK 3.12.0 DGELSS/DRSCL, preserving
+SciPy 1.15.3 default rcond and workspace paths. Private QR/bidiagonal
+Householder callers use an attributed OpenBLAS 0.3.28 norm transcription.
+The pinned Windows norm requires four lanes, 53-bit significand rounding
+and extended exponent range; a wide Fortran intermediate reproduces these
+operations. Full 80-bit mantissa arithmetic was separately diagnosed as
+unfaithful. Other LAPACK callers and shared reference DNRM2 are unchanged.
+Original imported hashes, converted hashes and full BSD licenses are kept
+in GELSS-/NRM2-PROVENANCE and associated vendor notices. Root remains MIT.
+
+Huge opposing coefficients exposed cancellation in inherited MATMUL
+prediction despite identical coefficients; scoped TheilSen prediction now
+uses the existing NumPy C-order GEMV/DDOT adapter. A later capped fit
+exposed a one-ulp sequential denominator difference. Isolated the existing
+modified-Weiszfeld formula and adopted NumPy fast-axis/pairwise reductions
+and SciPy vector norm. Initial mean and row accumulations retain their
+Source order. No clipping, rank-threshold tuning, or tolerance relaxation
+was used to hide these failures. Small LAPACK scalar roundoff remains
+within declared bounds; cancellation-sensitive large coefficients were
+checked exactly in focused diagnostics. Earlier failures and inputs/outputs
+are preserved under validation/results/theil_stream.
+
+Six fresh checked public consumers used fpm 0.14.0 and gfortran 15.2 with
+-fcheck=all, backtraces and invalid/zero/overflow traps. The final seven
+native suites passed, including norm range/stride fixtures, complete IEEE
+status preservation, intrinsic RNG isolation and a cancellation regression.
+Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 passed 720 configurations:
+680 successful workflows / 2,040 fits plus 40 matching explicit-subset
+rejections. All 150,040 fields passed; 43,360 subset indices and 32,640
+integer RNG observations, metadata and iteration counts were exact. The
+4,080 Gaussian-cache observations passed 1e-14 bounds. Maximum continuous
+difference was 5.329070518200751e-15 under unchanged 2e-7 estimator bounds.
+Retained actual-seed comparison passed 123 groups, replacing its previous
+native-subset-fed sampling oracle. Negative scalar seed rejection passed.
+Evidence: validation/results/theil_stream/report.json.
+
+All six full consumer workspaces and 50 hash-verified checked executables
+were removed, along with bounded diagnostic workspaces and loose data.
+Recorded cleanup totals 1,632,169,262 logical bytes; small diagnostics and
+reports remain. Both task Temp prefixes are confirmed absent. Scratch
+files were untouched. API/coverage notes identify integer/default-None,
+dense real64 vector-target, parallel/search/metadata/exception and other
+compiler/backend limits. No new estimator name, no push, goal remains active.

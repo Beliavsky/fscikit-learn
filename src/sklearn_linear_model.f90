@@ -1,4 +1,7 @@
 module sklearn_linear_model
+  use sklearn_theil_spatial_median,only:theil_spatial_median
+  use sklearn_theil_least_squares,only:theil_lstsq
+  use sklearn_numpy_matvec,only:numpy_matvec
   use sklearn_forest_core,only:random_forest_regressor,clone_forest_regression
   use sklearn_tree,only:decision_tree_regressor,clone_tree_regression
   use sklearn_neighbors,only:kneighbors_regressor,radius_neighbors_regressor
@@ -370,6 +373,9 @@ module sklearn_linear_model
     integer, allocatable :: subsets_(:,:)
   contains
     procedure :: fit_dense=>theil_sen_fit
+    procedure :: predict_dense=>theil_sen_predict
+    procedure :: fit_stream=>theil_sen_fit_stream
+    generic :: fit=>fit_stream
   end type
   type, extends(linear_regression) :: tweedie_regressor
     real(dp) :: power=0,power_=0,alpha=1,tol=1.e-4_dp
@@ -1056,55 +1062,28 @@ contains
 
   ! sklearn 1.6.1 linear_model/_theil_sen.py, BSD-3-Clause.
   ! See LICENSES/scikit-learn-COPYING and THIRD_PARTY_NOTICES.md.
-  subroutine theil_spatial_median(weights,max_iter,tol,center,n_iter,converged)
-    real(dp), intent(in) :: weights(:,:),tol
-    integer, intent(in) :: max_iter
-    real(dp), intent(out) :: center(:)
-    integer, intent(out) :: n_iter
-    logical, intent(out) :: converged
-    real(dp) :: old(size(center)),direction(size(center)),quotient(size(center)),diff(size(center))
-    real(dp) :: norm,quotient_norm,denominator,mix
-    integer :: i,it
-    logical :: coincident
-    if(size(center)==1) then
-      center(1)=sample_median(weights(:,1)); n_iter=1; converged=.true.; return
-    end if
-    old=sum(weights,dim=1)/size(weights,1); converged=.false.
-    do it=1,max_iter
-      quotient=0; direction=0; denominator=0; coincident=.false.
-      do i=1,size(weights,1)
-        diff=weights(i,:)-old; norm=sqrt(sum(diff**2))
-        if(norm>=epsilon(1._dp)) then
-          quotient=quotient+diff/norm
-          direction=direction+weights(i,:)/norm; denominator=denominator+1/norm
-        else
-          coincident=.true.
-        end if
-      end do
-      quotient_norm=sqrt(sum(quotient**2))
-      if(quotient_norm>epsilon(1._dp)) then
-        direction=direction/denominator
-      else
-        ! Preserve sklearn 1.6.1's modified-Weiszfeld zero-quotient convention.
-        direction=1; quotient_norm=1
-      end if
-      mix=0
-      if(coincident) mix=min(1._dp,1/quotient_norm)
-      center=(1-mix)*direction+mix*old
-      n_iter=it-1 ! sklearn reports the zero-based last Weiszfeld iteration.
-      if(sum((center-old)**2)<tol**2) then
-        converged=.true.; exit
-      end if
-      old=center
-    end do
-  end subroutine
-
   subroutine theil_sen_fit(self,x,y)
     class(theil_sen_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
-    real(dp), allocatable :: design(:,:),weights(:,:),s(:),u(:,:),v(:,:),center(:)
-    real(dp) :: combinations,coin,cutoff
-    integer :: n,p,q,m,k,i,j,h,pick,tmp,first
+    type(legacy_random_state)::rng
+    call rng%seed(self%random_state)
+    call theil_sen_fit_core(self,x,y,rng)
+  end subroutine
+
+  subroutine theil_sen_fit_stream(self,x,y,random_state)
+    class(theil_sen_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:)
+    type(legacy_random_state),intent(inout)::random_state
+    call theil_sen_fit_core(self,x,y,random_state)
+  end subroutine
+
+  subroutine theil_sen_fit_core(self,x,y,rng)
+    class(theil_sen_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:)
+    type(legacy_random_state),intent(inout)::rng
+    real(dp), allocatable :: weights(:,:),center(:)
+    real(dp) :: combinations
+    integer :: n,p,q,m,i,j,h,pick,tmp,first
     integer, allocatable :: subset(:),pool(:)
     call check_positive_regression(self)
     call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
@@ -1123,6 +1102,7 @@ contains
         call require(m==n,'underdetermined TheilSen requires all samples')
       end if
     end if
+    self%n_features_in_=p;self%n_targets_=1
     self%n_subsamples_=m
     self%breakdown_=1-(0.5_dp**(1._dp/m)*(n-m+1)+m-1)/n
     ! Bound the binomial count before integer conversion to avoid overflow.
@@ -1153,31 +1133,34 @@ contains
         end do
       end do
     else
-      call seed_rng(self%random_state)
       do i=1,self%n_subpopulation_
         pool=[(j,j=1,n)]
-        do j=1,m
-          call random_number(coin); pick=min(n,j+int(coin*(n-j+1)))
+        ! RandomState.choice(replace=False) shuffles the complete population.
+        ! Retain draws for the discarded tail to match subsequent subsets/state.
+        do j=n,2,-1
+          pick=rng%integer_index(j)
           tmp=pool(j); pool(j)=pool(pick); pool(pick)=tmp
         end do
         self%subsets_(i,:)=pool(:m)
       end do
     end if
-    allocate(design(m,q),weights(self%n_subpopulation_,q),s(q),u(m,q),v(q,q),center(q))
-    first=merge(2,1,self%fit_intercept)
-    do i=1,self%n_subpopulation_
-      subset=self%subsets_(i,:); design(:,first:)=x(subset,:)
-      if(self%fit_intercept) design(:,1)=1
-      call dense_svd(design,s,u,v); weights(i,:)=0
-      cutoff=epsilon(1._dp)*max(m,q)*maxval(s)
-      do k=1,q
-        if(s(k)>cutoff) weights(i,:)=weights(i,:)+v(:,k)*dot_product(u(:,k),y(subset))/s(k)
-      end do
-    end do
+    call theil_lstsq(x,y,self%subsets_,self%fit_intercept,weights)
+    allocate(center(q));first=merge(2,1,self%fit_intercept)
     call theil_spatial_median(weights,self%max_iter,self%tol,center,self%n_iter_,self%converged_)
     self%intercept_=0; self%coef_=center(first:); self%rank_=0
     if(self%fit_intercept) self%intercept_=center(1)
   end subroutine
+
+  function theil_sen_predict(self,x)result(y)
+    class(theil_sen_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp)::y(size(x,1))
+    call check_positive_regression(self)
+    call require(.not.self%matrix_target_,'matrix-target TheilSen prediction is unavailable')
+    call require(allocated(self%coef_),'TheilSen estimator is not fitted')
+    call check_xy(transpose(x),size(self%coef_))
+    y=numpy_matvec(x,self%coef_,c_order=.true.)+self%intercept_
+  end function
 
   ! sklearn 1.6.1 _huber.py, _ransac.py and _glm/glm.py are the references
   ! for these objectives and estimator contracts. See THIRD_PARTY_NOTICES.md.

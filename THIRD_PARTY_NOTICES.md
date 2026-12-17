@@ -6327,3 +6327,28 @@ scikit-learn 1.6.1 `dummy.py`, `base.py`, `pipeline.py` and
 `model_selection/_search.py`. The BSD-3-Clause notice remains in
 LICENSES/scikit-learn-COPYING. Typed Fortran scalar/array parameter storage
 and constructor-only clone integration are MIT contributions.
+
+TheilSen subset selection and shared random-state adapters follow sklearn
+1.6.1 `linear_model/_theil_sen.py` and NumPy 2.2.6 RandomState choice/
+permutation contracts. Existing sklearn and NumPy BSD notices remain in
+LICENSES. The typed Fortran stream interface is an MIT contribution.
+
+TheilSen subset least squares additionally uses namespaced LAPACK 3.12.0
+DGELSS/DRSCL, with the retained BSD license in vendor/lapack-svd/LICENSE.
+GELSS-PROVENANCE.json records original/converted hashes and the pinned archive;
+SciPy 1.15.3 F2PY workspace and rcond defaults are preserved by the MIT adapter.
+
+TheilSen dense prediction reuses the existing attributed OpenBLAS GEMV/DDOT
+adapters to preserve NumPy 2.2.6 C-order matrix-vector accumulation.
+
+TheilSen private Householder norms transcribe OpenBLAS 0.3.28 x86-64 nrm2.S
+extended accumulation. University of Texas at Austin copyright and full BSD
+conditions are retained in vendor/lapack-svd/OPENBLAS-NRM2-LICENSE and the
+adapted source header. NRM2-PROVENANCE.json records the source URL and hashes.
+Only private TheilSen QR/bidiagonal callers use this norm; shared LAPACK
+factorization routines and their reference DNRM2 are not rewritten.
+
+TheilSen spatial-median scalar reductions follow NumPy 2.2.6 pairwise
+summation and SciPy 1.15.3 BLAS vector-norm conventions in sklearn 1.6.1
+linear_model/_theil_sen.py. Existing upstream notices are retained; the
+isolated typed median/reduction integration is an MIT contribution.
