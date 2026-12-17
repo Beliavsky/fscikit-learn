@@ -10,7 +10,7 @@ module sklearn_matrix_regression
  use sklearn_common,only:dp,require
  use sklearn_bagging,only:bagging_regressor,reset_bagging_fit
  use sklearn_sparse,only:csr_matrix
- use sklearn_linear_model,only:linear_regression,ridge,elastic_net
+ use sklearn_linear_model,only:linear_regression,ridge,elastic_net,theil_sen_regressor
  use sklearn_sgd_clone,only:reset_sgd_fit
  use sklearn_svm,only:svr,nu_svr,linear_svr
  use sklearn_svm_clone,only:reset_svm_regression_clone
@@ -91,6 +91,7 @@ contains
   type is(nu_svr)
   type is(linear_svr)
   type is(linear_regression)
+  type is(theil_sen_regressor)
   type is(ridge)
   class is(elastic_net)
   type is(kernel_ridge)
@@ -127,6 +128,7 @@ contains
   type is(nu_svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
   type is(linear_svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
   type is(linear_regression);call model%fit(x,y,sample_weight)
+  type is(theil_sen_regressor);call model%fit(x,y,sample_weight)
   type is(ridge);call model%fit(x,y,sample_weight)
   class is(elastic_net);call model%fit(x,y,sample_weight)
   type is(kernel_ridge);call model%fit(x,y,sample_weight)
@@ -159,6 +161,7 @@ contains
   class is(dense_transformer)
    input%dense=x;response=model%bridge_response_readonly(input,'predict');y=response%values
   type is(bagging_regressor);y=model%predict_matrix(x)
+  type is(theil_sen_regressor);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(nu_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(linear_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
@@ -245,6 +248,7 @@ contains
   type is(bagging_regressor);y=model%predict_matrix(x)
   class is(decision_tree_regressor);y=model%predict_multi(x)
   class is(random_forest_regressor);y=model%predict_multi(x)
+  type is(theil_sen_regressor);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(nu_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(linear_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])

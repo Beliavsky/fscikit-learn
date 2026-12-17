@@ -30240,3 +30240,50 @@ dataframe/metadata, universal validation-order or recoverable-error parity.
 No estimator name was added. Root license remains MIT; no push. Full sklearn
 translation is still incomplete and the active goal is unchanged. Scratch
 files are untouched. Only owned source/test/driver/validator/docs are staged.
+
+
+## 2026-12-17 - TheilSen column targets, compressed queries and weighted R2
+
+Continued from 72bc3632. Added dense column-target fitting, including per-call
+borrowed legacy streams; targets are flattened into the unchanged TheilSen
+fitter and preserve scalar prediction rank. Added CSR/CSC prediction and dense/
+CSR/CSC vector/column weighted R2 adapters. Added only TheilSen capability,
+dense column fit and dense/CSR prediction cases to matrix regression bridges.
+Sparse/multioutput fits and fit-time weights remain rejected like Source.
+
+An actual pinned sklearn probe established that nonfinite inactive sparse data
+are rejected, so both query formats validate all allocated data before using
+the active prefix. Existing CSR matmul and CSC-to-CSR traversal preserve raw
+duplicate/unsorted/zero order and caller buffers without dense query storage.
+No shared sparse routines or fitting/sampling/solver/median/dense-prediction
+kernels were edited; check_theil_storage.py reconstructs the two production
+file changes against 72bc3632 and freezes source/binary/helper hashes.
+
+A single fresh checked fpm consumer passed all eight native suites: storage,
+constructor search/clone, direct TheilSen, matrix Pipeline, supervised
+Pipeline, legacy RNG, general search and GELSS IEEE. Pinned Python 3.13.3 /
+sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 passed 1,024 workflows / 2,048 fits /
+171,648 scalar fields. Workflows alternate vector and column targets across
+two fits, cover integer and borrowed streams, dense/CSR/CSC queries, duplicates,
+unsorted indices, zeros, empty rows/columns, finite inactive capacity, constant
+targets, signed/zero scoring weights, and dense/CSR single-step Pipelines.
+All 65,664 subset indices, 32,768 raw RNG scalars, fitted metadata and buffer
+flags match exactly. Gaussian-cache values pass 1e-14 bounds. Maximum continuous
+absolute error is 1.4210854715202004e-14; no tolerance was relaxed (estimator
+rtol=atol=2e-7). All eleven actual Source/native rejection checks pass.
+
+Retained oracle passes 432 searches / 2,592 CV fits / 432 refits plus six older
+guards, and 123 direct comparison groups. A prediction-only stress with manually
+supplied coefficients and a 512-by-1,000,000 sparse query passes CSR and CSC at
+29,794,304 peak working-set bytes, below 128 MiB; the avoided dense query is
+4,096,000,000 bytes. This is not a bound on fitting such a wide model.
+
+The owned compiler workspace, twelve checked executables and loose comparison
+inputs/outputs were removed after hash verification. Recorded cleanup is
+502,012,218 logical bytes; no task-prefixed Temp directories remain. Reports
+are kept under validation/results/theil_storage. MIT and existing upstream BSD
+notices remain. Documented response-wrapper/column-warning adaptations and
+remaining sparse-fit, multioutput, COO, RNG routing, integer constructor,
+parallel/verbose/copy_X, metadata/dataframe and recoverable-error limitations.
+No new estimator name or non-sklearn algorithm. No push; scratch untouched.
+The full sklearn translation goal remains active and incomplete.

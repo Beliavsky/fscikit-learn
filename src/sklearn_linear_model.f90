@@ -376,6 +376,15 @@ module sklearn_linear_model
     procedure :: predict_dense=>theil_sen_predict
     procedure :: fit_stream=>theil_sen_fit_stream
     generic :: fit=>fit_stream
+    procedure :: fit_matrix=>theil_sen_fit_column
+    procedure :: fit_column_stream=>theil_sen_fit_column_stream
+    generic :: fit=>fit_column_stream
+    procedure :: predict_sparse=>theil_sen_predict_csr,predict_csc=>theil_sen_predict_csc
+    generic :: predict=>predict_csc
+    procedure :: score_dw=>theil_sen_score_dw,score_sv=>theil_sen_score_csr
+    procedure :: score_dm=>theil_sen_score_column,score_sm=>theil_sen_score_csr_column
+    procedure :: score_csc=>theil_sen_score_csc,score_csc_column=>theil_sen_score_csc_column
+    generic :: score=>score_csc,score_csc_column
   end type
   type, extends(linear_regression) :: tweedie_regressor
     real(dp) :: power=0,power_=0,alpha=1,tol=1.e-4_dp
@@ -1160,6 +1169,101 @@ contains
     call require(allocated(self%coef_),'TheilSen estimator is not fitted')
     call check_xy(transpose(x),size(self%coef_))
     y=numpy_matvec(x,self%coef_,c_order=.true.)+self%intercept_
+  end function
+
+  ! sklearn 1.6.1 validate_data(column_or_1d), LinearModel prediction and
+  ! RegressorMixin.score contracts (BSD-3-Clause); typed adapters are MIT.
+  subroutine theil_sen_fit_column(self,x,y,sample_weight)
+    class(theil_sen_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(.not.present(sample_weight),'TheilSen fit does not accept sample_weight')
+    call require(size(y,2)==1,'TheilSen fit requires one target column')
+    call self%fit(x,y(:,1))
+  end subroutine
+
+  subroutine theil_sen_fit_column_stream(self,x,y,random_state)
+    class(theil_sen_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:,:)
+    type(legacy_random_state),intent(inout)::random_state
+    call require(size(y,2)==1,'TheilSen fit requires one target column')
+    call self%fit(x,y(:,1),random_state=random_state)
+  end subroutine
+
+  function theil_sen_predict_csr(self,x)result(y)
+    class(theil_sen_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp)::y(x%n_rows)
+    type(csr_matrix)::active
+    real(dp),allocatable::pred(:,:)
+    call check_positive_regression(self)
+    call require(allocated(self%coef_),'TheilSen estimator is not fitted')
+    call require(x%n_rows>0.and.x%n_cols==size(self%coef_),'TheilSen query shape differs')
+    active=csr_active_prefix(x)
+    call require(all(ieee_is_finite(x%data)),'TheilSen query data must be finite')
+    pred=active%matmul(reshape(self%coef_,[size(self%coef_),1]))
+    y=pred(:,1)+self%intercept_
+  end function
+
+  function theil_sen_predict_csc(self,x)result(y)
+    class(theil_sen_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp)::y(x%n_rows)
+    ! Conversion preserves column traversal and duplicate order within each row.
+    ! It neither merges duplicate entries nor forms a dense query matrix.
+    call check_positive_regression(self)
+    call require(allocated(self%coef_),'TheilSen estimator is not fitted')
+    call x%validate()
+    call require(all(ieee_is_finite(x%data)),'TheilSen query data must be finite')
+    y=self%predict(csr_from_csc(x))
+  end function
+
+  real(dp)function theil_sen_score_dw(self,x,y,sample_weight)result(value)
+    class(theil_sen_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:),y(:),sample_weight(:)
+    value=r2_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+
+  real(dp)function theil_sen_score_csr(self,x,y,sample_weight)result(value)
+    class(theil_sen_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+
+  real(dp)function theil_sen_score_csc(self,x,y,sample_weight)result(value)
+    class(theil_sen_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+
+  real(dp)function theil_sen_score_column(self,x,y,sample_weight)result(value)
+    class(theil_sen_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:),y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(size(y,2)==1,'TheilSen score requires one target column')
+    value=r2_score(y(:,1),self%predict(x),sample_weight=sample_weight)
+  end function
+
+  real(dp)function theil_sen_score_csr_column(self,x,y,sample_weight)result(value)
+    class(theil_sen_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(size(y,2)==1,'TheilSen score requires one target column')
+    value=r2_score(y(:,1),self%predict(x),sample_weight=sample_weight)
+  end function
+
+  real(dp)function theil_sen_score_csc_column(self,x,y,sample_weight)result(value)
+    class(theil_sen_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(size(y,2)==1,'TheilSen score requires one target column')
+    value=r2_score(y(:,1),self%predict(x),sample_weight=sample_weight)
   end function
 
   ! sklearn 1.6.1 _huber.py, _ransac.py and _glm/glm.py are the references

@@ -28403,3 +28403,51 @@ stored seeds, no global None/borrowed random-state propagation through generic
 search, no n_jobs/verbose/copy_X controls, dataframe/metadata routing or
 recoverable errors. Native scalar defaults/sentinels remain identified
 adaptations; no new sklearn estimator name or non-sklearn algorithm is added.
+
+
+## TheilSen column targets, compressed prediction and weighted score (2026-12-17)
+
+`theil_sen_regressor%fit(x,y)` accepts a dense `(n_samples,1)` target as well as
+a vector, using the same TheilSen estimator and retaining vector-valued
+coefficients/prediction. The column form also accepts `random_state=state` to
+borrow a `legacy_random_state` for that call. Multiple target columns and
+fit-time sample weights remain rejected. Column input does not select OLS or
+multioutput fitting. Native code does not emit Python DataConversionWarning.
+
+After a dense fit, `predict(x)` now accepts owned `csr_matrix` and `csc_matrix`
+queries. Duplicate entries, unsorted indices and explicit zeros are preserved;
+CSC conversion preserves the effective accumulation order without merging
+entries or forming a dense rectangular query. Valid finite inactive capacity
+is accepted and untouched. Like pinned sklearn, finite validation inspects all
+stored data, including inactive capacity; NaN/infinity there are rejected.
+
+`score(x,y,sample_weight)` now supports vector scoring weights with dense,
+CSR and CSC queries and vector/single-column targets. Column targets accept an
+omitted weight argument too. These methods delegate to the existing R2 metric,
+including its constant-target and signed-weight behavior. Dense single-column
+fits and dense/CSR predictions/scores also participate in matrix-composition
+adapters and single-step Pipeline workflows. Composition prediction wrappers
+represent vector responses as `(n_samples,1)`; direct `predict` stays rank one.
+The public Pipeline compressed format remains CSR. These are existing native
+storage/response conventions, not new non-sklearn algorithms.
+
+Eight checked suites and the pinned sklearn 1.6.1 oracle passed 1,024 workflows
+with alternating target ranks and repeated fits (2,048 fits, 171,648 scalar
+fields). All 65,664 subset indices, 32,768 raw RNG values, fitted metadata and
+buffer flags match exactly; Gaussian-cache observations pass 1e-14 bounds.
+Maximum continuous absolute error is 1.4210854715202004e-14 under unchanged
+rtol=atol=2e-7 estimator bounds. Eleven matching Source/native rejections,
+432 retained searches (2,592 CV fits / 432 refits) and 123 direct groups pass.
+A prediction-only stress with explicitly supplied coefficients and a
+512-by-1,000,000 query peaks at 29,794,304 working-set bytes; a dense query of
+that shape needs 4,096,000,000 bytes. This does not measure wide TheilSen fits.
+
+Reproduce with `validation/build_theil_storage.py`, followed by
+`validation/check_theil_storage.py`, using the pinned Python/compiler paths
+recorded by the build helper. Reports remain in
+`validation/results/theil_storage/`; the checker removes its checked binaries.
+Fitting/sampling/solver/median and dense prediction kernels are unchanged.
+Limits still include sparse fitting, multioutput fitting, direct COO storage,
+generic search borrowed/None RNG routing, integer population caps/seeds,
+n_jobs/verbose/copy_X controls, dataframe/metadata and recoverable errors.
+This supersedes prior vector-only target/direct-query limitations.
