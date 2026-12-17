@@ -28667,3 +28667,38 @@ Reproduce with validation/probe_ard_pinvh.py, validation/build_ard_pinvh.py and
 validation/check_ard_pinvh.py. The probe preserves actual old/new strict
 reports. This adds no estimator or extension beyond sklearn and does not
 establish arbitrary-backend bitwise agreement or complete ARD functionality.
+
+
+## ARDRegression NumPy BLAS integration (2026-12-17)
+
+ARD coefficient updates and residuals now use the existing NumPy-compatible
+matrix-vector adapter. Gram, Woodbury and inverse-reconstruction products reuse
+the attributed bounded OpenBLAS small-NT FMA adapter; products outside its
+existing volume permit retain MATMUL. Private DSYEV/DSYTRD/DSYTD2/DLATRD callers
+reuse the retained SciPy/OpenBLAS Householder norm. Shared LAPACK, vector and
+matrix adapters are unchanged. ARD-EV-PROVENANCE.json and
+validation/import_ard_ev.py record/reproduce identifier-only private copies and
+free-form continuation wrapping. Pruning, precision-update, score and convergence
+formulas remain unchanged under an exact 875781e9 source audit.
+
+The unchanged strict public ARD oracle now passes 148/152 configurations.
+Previously failing cases 102,107,114,119 (centered two-sample vector/column fits)
+are resolved at the original rtol=atol=3e-8. The immutable prior core AND prior
+pinvh adapter are used in the old/new probe, and the input payload remains
+12835f436c9abb6ed8e804dc4e7a9e7edc86312dbf0ee9f8eb0e20c7d7150376.
+
+FOUR STRICT FAILURES REMAIN: 54,59,66,71 are centered wide fits. Their standalone
+compare_ard.py exit remains 1 and strict_ard_parity remains false. A diagnostic
+finds identical initial centered inputs/precisions and the exact same first
+7x7 precision matrix, followed by a few-ulp eigensolve difference and amplified
+posterior differences. This does not establish backend-independent agreement
+for sensitive Woodbury iterations or all NumPy/LAPACK dispatch choices.
+
+Eight checked native suites, 16 invalid-input guards, all 218 direct SciPy
+pinvh cases (including blocked and extreme scaling paths), and 186 retained
+BayesianRidge comparisons pass. Maximum normalized matrix error is
+7.808044346835515e-15. Reproduce with validation/probe_ard_matvec.py,
+validation/build_ard_matvec.py and validation/check_ard_matvec.py. The qualified
+report preserves both failure lists and does not count the four remaining
+failures as strict parity successes. The existing native type/API surface and
+MIT license are unchanged, with retained LAPACK/OpenBLAS BSD attribution.

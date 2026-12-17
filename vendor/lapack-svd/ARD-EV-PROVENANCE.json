@@ -1,0 +1,40 @@
+{
+  "files": [
+    {
+      "source": "vendor/lapack-svd/src/fsk_svd_dsyev.f90",
+      "source_sha256_normalized_lf": "e9adda2cc7554ec153acb61f2beb07a8911331d92db393c172558e90e0fb9e07",
+      "local": "vendor/lapack-svd/src/fsk_svd_ard_dsyev.f90",
+      "local_sha256_normalized_lf": "3a2c07893ca7b15b9917869ffddd67a3493031622e6fc3e2ddad9d52ee9ddb14"
+    },
+    {
+      "source": "vendor/lapack-svd/src/fsk_svd_dsytrd.f90",
+      "source_sha256_normalized_lf": "15005f8157257c00d1b5e018995ee5941bcc0299d6df01cf036abbd71cff9e2c",
+      "local": "vendor/lapack-svd/src/fsk_svd_ard_dsytrd.f90",
+      "local_sha256_normalized_lf": "0e1964e6d44b285ce8673c5b2905b73c204c0249cb454bfd84ab1628bf9171a2"
+    },
+    {
+      "source": "vendor/lapack-svd/src/fsk_svd_dsytd2.f90",
+      "source_sha256_normalized_lf": "a6913b5fbc15b30e872817f596b77c874648dae1c8d77a1d2bc4e4e8141e6952",
+      "local": "vendor/lapack-svd/src/fsk_svd_ard_dsytd2.f90",
+      "local_sha256_normalized_lf": "dac8f9ff2b0d19f600c4726dcd7af0358379fe39f37111fce8d07b72facdf360"
+    },
+    {
+      "source": "vendor/lapack-svd/src/fsk_svd_dlatrd.f90",
+      "source_sha256_normalized_lf": "d5ee967b9a103fb2d6b80c319580b1abd23fbceb6e464585a12c95ee0e130eef",
+      "local": "vendor/lapack-svd/src/fsk_svd_ard_dlatrd.f90",
+      "local_sha256_normalized_lf": "c6d8b52e4c8a39bd69b853a0b8c37fae57e90e176fa842f15c73ffd6203cfcde"
+    }
+  ],
+  "renames": {
+    "fsk_svd_dsyev": "fsk_svd_ard_dsyev",
+    "fsk_svd_dsytrd": "fsk_svd_ard_dsytrd",
+    "fsk_svd_dsytd2": "fsk_svd_ard_dsytd2",
+    "fsk_svd_dlatrd": "fsk_svd_ard_dlatrd",
+    "fsk_svd_dlarfg": "fsk_svd_theil_dlarfg"
+  },
+  "license": "LICENSE",
+  "norm_provenance": "NRM2-PROVENANCE.json",
+  "adaptations": [
+    "Only private identifier renames and free-form continuation wrapping; existing shared routines unchanged."
+  ]
+}

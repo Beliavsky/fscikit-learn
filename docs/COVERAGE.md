@@ -8,6 +8,20 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+ARDRegression coefficient/residual vectors now use NumPy-compatible BLAS,
+and bounded Gram/Woodbury/inverse products use the existing OpenBLAS FMA adapter.
+Private EV callers reuse the SciPy-compatible norm; shared routines and ARD
+update/pruning/score formulas are unchanged. The same 152-case strict oracle
+now passes 148 cases, resolving 102,107,114,119 from the prior eight failures.
+FOUR FAILURES REMAIN (54,59,66,71): centered wide fits retain amplified
+few-ulp eigensolve differences. The standalone exit remains 1 and strict parity
+remains false. Eight native suites, 16 guards, 218 SciPy matrix cases and 186
+BayesianRidge cases pass (matrix max normalized error 7.809e-15). Source payload
+and tolerances are unchanged. Owned workspaces, executables and loose files
+were removed (461926351 logical bytes). See the ARD NumPy BLAS API note and
+ard_matvec validators. No estimator or extension was added; translation remains
+incomplete. This supersedes the earlier eight-failure count for the same corpus.
+
 ARDRegression now uses the SciPy pinvh LAPACK EV-driver convention and
 C-order feature means, replacing its private Jacobi pseudoinverse. Five retained
 BSD LAPACK routines and an MIT storage/workspace/IEEE adapter are added; shared

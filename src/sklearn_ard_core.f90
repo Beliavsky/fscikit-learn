@@ -5,6 +5,8 @@ module sklearn_ard_core
   use sklearn_common,only:dp,require,check_xy,check_x
   use sklearn_ard_pinvh,only:hermitian_inverse=>ard_hermitian_inverse
   use sklearn_ridge_estimator_core,only:column_means
+  use sklearn_numpy_matvec,only:numpy_matvec
+  use sklearn_ols_prediction,only:ols_prediction_product
   use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
   use,intrinsic::ieee_arithmetic
   use,intrinsic::ieee_exceptions
@@ -68,7 +70,7 @@ contains
     alpha=1/(numpy_sum((yc-numpy_sum(yc)/n)**2)/n+epsilon(1._dp));converged=.false.
     do it=1,max_iter
       call posterior()
-      rss=numpy_sum((yc-matmul(xc,coef))**2)
+      rss=numpy_sum((yc-numpy_matvec(xc,coef,c_order=.true.))**2)
       gamma=1-lambda(keep)*[(sigma(j,j),j=1,size(keep))]
       lambda(keep)=(gamma+2*l1)/(coef(keep)**2+2*l2)
       alpha=(n-numpy_sum(gamma)+2*a1)/(rss+2*a2)
@@ -111,23 +113,23 @@ contains
       integer::q
       q=size(keep)
       if(n>=p)then
-        a=alpha*matmul(transpose(xc(:,keep)),xc(:,keep))
+        a=alpha*ols_prediction_product(transpose(xc(:,keep)),transpose(xc(:,keep)))
         do j=1,q
           a(j,j)=a(j,j)+lambda(keep(j))
         end do
         sigma=hermitian_inverse(a)
       else
         inverse_lambda=1/lambda(keep);z=xc(:,keep)*spread(inverse_lambda,1,n)
-        a=matmul(z,transpose(xc(:,keep)))
+        a=ols_prediction_product(z,xc(:,keep))
         do j=1,n
           a(j,j)=a(j,j)+1/alpha
         end do
-        sigma=-matmul(transpose(z),matmul(hermitian_inverse(a),z))
+        sigma=-ols_prediction_product(transpose(z),transpose(ols_prediction_product(hermitian_inverse(a),transpose(z))))
         do j=1,q
           sigma(j,j)=sigma(j,j)+inverse_lambda(j)
         end do
       end if
-      coef(keep)=alpha*matmul(sigma,matmul(transpose(xc(:,keep)),yc))
+      coef(keep)=alpha*numpy_matvec(sigma,numpy_matvec(xc(:,keep),yc,transposed=.true.),c_order=.true.)
     end subroutine
   end subroutine
 end module

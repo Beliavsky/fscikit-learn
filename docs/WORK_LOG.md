@@ -30463,3 +30463,35 @@ public binaries, four probe binaries and loose cases/caches were cleaned,
 releasing 459644702 logical bytes. Structured reports and logs remain under
 validation/results/ard_pinvh. No estimator/extension added, no push performed;
 full sklearn translation and the eight ARD mismatches remain open.
+
+
+## 2026-12-17 - ARD NumPy vector/matrix accumulation
+
+Scoped ARD integration now reuses attributed NumPy vector adapters for coefficient
+updates/residuals and bounded OpenBLAS FMA products for Gram/Woodbury/inverse
+reconstruction. Identifier-only private DSYEV/DSYTRD/DSYTD2/DLATRD copies reuse
+the existing SciPy norm path; ARD-EV-PROVENANCE.json verifies their retained
+source hashes. Shared routines and all other ARD numerical/control statements
+are audited unchanged against 875781e9. Root MIT and BSD attribution retained.
+
+Concrete improvement: the same strict 152-case public sklearn oracle passes
+148 cases, resolving the four two-sample cases 102,107,114,119. Four centered
+wide cases 54,59,66,71 remain failures; strict_ard_parity is false and the
+standalone oracle still exits 1. The old/new probe includes immutable copies
+of BOTH the baseline core and baseline pinvh adapter. Payload SHA256 remains
+12835f436c9abb6ed8e804dc4e7a9e7edc86312dbf0ee9f8eb0e20c7d7150376;
+rtol=atol=3e-8 is unchanged. No case or tolerance was relaxed.
+
+Eight checked native suites, 16 guards, 218 actual SciPy pinvh configurations
+and 186 retained BayesianRidge controls pass. Maximum normalized matrix error
+7.808044346835515e-15. First-iteration diagnostics show identical centered data,
+initial alpha/lambda and precision matrix but few-ulp eigenvalue/vector and
+inverse differences; sensitive wide iterations amplify them. An independent
+small-SYMV grouped-FMA diagnostic exactly matches pinned SciPy, providing a
+candidate for further work, not a claim of resolving the remaining four cases.
+
+Owned probe/public compiler workspaces, checked executables, loose cases and
+trace files/caches were removed after hashes/reparse checks; 461926351 logical
+bytes released. Compact structured diagnostics, old/new strict reports and
+logs remain under validation/results/ard_matvec. No estimator/extension added,
+no push performed; the full translation goal remains active.

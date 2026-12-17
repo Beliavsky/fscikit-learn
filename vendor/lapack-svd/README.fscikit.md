@@ -83,3 +83,12 @@ validation/import_pinvh_lapack.py. Existing adapted/shared routines are reused
 without edits. The retained LAPACK BSD license applies, and the typed adapter
 is MIT. Direct matrix tests include blocked and internal rescaling paths;
 eight existing strict full-estimator ARD mismatches remain explicitly qualified.
+
+
+Private ARD EV callers (DSYEV/DSYTRD/DSYTD2/DLATRD) route Householder generation
+to the existing SciPy/OpenBLAS norm path; shared routines stay unchanged.
+ARD-EV-PROVENANCE.json records retained-source/private hashes and identifier
+renames; reproduce with validation/import_ard_ev.py. The same retained LAPACK
+BSD and OpenBLAS NRM2 attribution applies. The estimator reuses existing typed
+NumPy vector and bounded small-NT FMA matrix adapters. Four centered-wide strict
+ARD comparisons remain unresolved and explicitly qualified in the current API.

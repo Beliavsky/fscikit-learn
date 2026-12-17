@@ -6381,3 +6381,12 @@ vendor/lapack-svd/LICENSE. PINVH-PROVENANCE.json records original, converted
 and archive hashes. The integration follows scipy.linalg.pinvh's driver,
 cutoff and eigenvector-column scaling conventions; existing upstream BSD
 notices remain. The typed workspace/storage/IEEE adapter is original MIT.
+
+
+ARDRegression posterior/residual operations now reuse the existing attributed
+OpenBLAS DDOT/GEMV and bounded small-NT GEMM adapters, with their retained BSD
+conditions and provenance in vendor/lapack-svd. Private EV callers reuse the
+attributed SciPy/OpenBLAS Householder norm; ARD-EV-PROVENANCE.json records their
+retained LAPACK source and private-copy hashes. LAPACK BSD and the existing
+OPENBLAS-NRM2-LICENSE/OPENBLAS-SMALL-GEMM-LICENSE apply. Shared routines are
+unchanged; the scoped typed integration is an MIT contribution.
