@@ -6276,3 +6276,7 @@ Owned-storage adapters and compressed path assembly are MIT contributions.
 RandomTreesEmbedding composition, clone and typed search contracts follow
 sklearn 1.6.1 ensemble/_forest.py, pipeline.py, compose/_column_transformer.py
 and model_selection/_search.py (retained BSD terms). Typed adapters are MIT.
+
+IsolationForest CSR/CSC fitting and CSC queries follow sklearn 1.6.1
+ensemble/_iforest.py, ensemble/_bagging.py and tree/_splitter.pyx under
+retained BSD terms. Owned sparse adapters are MIT contributions.

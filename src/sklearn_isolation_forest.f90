@@ -4,6 +4,8 @@ module sklearn_isolation_forest
   use sklearn_bagging_sampling, only: sample_indices
   use sklearn_common, only: dp,require,argsort
   use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csc_from_csr,csr_from_csc,csr_active_prefix
+  use,intrinsic::iso_fortran_env,only:int64
   use sklearn_libsvm_sparse,only:svm_sorted
   use sklearn_tree, only: decision_tree_regressor,fit_isolation_tree
   use sklearn_legacy_rng, only: legacy_random_state
@@ -24,14 +26,19 @@ module sklearn_isolation_forest
     type(decision_tree_regressor), allocatable :: estimators_(:)
     type(sampled_indices), allocatable :: estimators_features_(:),estimators_samples_(:)
   contains
-    procedure :: fit
+    procedure,private::fit_dense=>fit,fit_csr,fit_csc
+    generic::fit=>fit_dense,fit_csr,fit_csc
     procedure :: score_samples_dense=>score_samples,score_samples_csr
-    generic :: score_samples=>score_samples_dense,score_samples_csr
+    procedure::score_samples_csc
+    generic :: score_samples=>score_samples_dense,score_samples_csr,score_samples_csc
     procedure :: decision_dense=>decision_function,decision_csr
-    generic :: decision_function=>decision_dense,decision_csr
+    procedure::decision_csc
+    generic :: decision_function=>decision_dense,decision_csr,decision_csc
     procedure :: predict_dense=>predict,predict_csr
-    generic :: predict=>predict_dense,predict_csr
-    procedure :: fit_predict
+    procedure::predict_csc
+    generic :: predict=>predict_dense,predict_csr,predict_csc
+    procedure,private::fit_predict_dense=>fit_predict,fit_predict_csr,fit_predict_csc
+    generic::fit_predict=>fit_predict_dense,fit_predict_csr,fit_predict_csc
   end type
 contains
   function float_features(x) result(z)
@@ -46,21 +53,51 @@ contains
     call ieee_set_status(status)
   end function
   subroutine fit(self,x,sample_weight,random_state)
+    class(isolation_forest),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    call fit_body(self,x,sample_weight,random_state)
+  end subroutine
+  subroutine fit_csr(self,x,sample_weight,random_state)
+    class(isolation_forest),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    call self%fit(csc_from_csr(x),sample_weight,random_state)
+  end subroutine
+  subroutine fit_csc(self,x,sample_weight,random_state)
+    class(isolation_forest),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    real(dp),allocatable::dummy(:,:)
+    allocate(dummy(0,x%n_cols));call fit_body(self,dummy,sample_weight,random_state,sparse_input=x)
+  end subroutine
+  subroutine fit_body(self,x,sample_weight,random_state,sparse_input)
     class(isolation_forest), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: sample_weight(:)
+    type(csc_matrix),optional,intent(in)::sparse_input
+    type(csc_matrix)::design,selected
     type(legacy_random_state),optional,target,intent(inout)::random_state
     type(legacy_random_state),target::local_target_rng,local_seed_rng
     type(legacy_random_state),pointer::target_rng,seed_rng
     type(legacy_random_state)::bag_rng,tree_rng
     type(decision_tree_regressor), allocatable :: trees(:)
     type(sampled_indices), allocatable :: features(:),samples(:)
-    real(dp) :: z(size(x,1),size(x,2)),y(size(x,1)),w(size(x,1)),tree_weights(size(x,1))
+    real(dp),allocatable::z(:,:),y(:),w(:),tree_weights(:)
     real(dp), allocatable :: scores(:)
     integer, allocatable :: order(:),forest_seeds(:)
     real(dp) :: position
     integer :: n,p,m,nf,old,i,k,seed,tree_seed,depth,lo,hi
-    z=float_features(x); n=size(x,1); p=size(x,2)
+    if(present(sparse_input))then
+      design=float_csc(sparse_input);n=design%n_rows;p=design%n_cols
+      allocate(z(0,p))
+    else
+      z=float_features(x);n=size(x,1);p=size(x,2)
+    end if
+    allocate(y(n),w(n),tree_weights(n))
     call require(self%n_estimators>0,'invalid IsolationForest estimator count or seed')
     if(.not.present(random_state))call require(self%random_state>=0,'invalid IsolationForest estimator count or seed')
     call require(all(ieee_is_finite([self%max_samples_fraction,self%max_features_fraction,self%contamination])), &
@@ -136,14 +173,24 @@ contains
       call require(all(ieee_is_finite(tree_weights)),'IsolationForest bootstrap weight overflow')
       trees(k)%max_depth=depth; trees(k)%max_features=1; trees(k)%random_thresholds=.true.
       trees(k)%random_state=tree_seed
-      call fit_isolation_tree(trees(k),z(:,features(k)%values),y,tree_weights)
+      if(present(sparse_input))then
+        selected=csc_columns(design,features(k)%values)
+        call fit_isolation_tree(trees(k),selected,y,tree_weights)
+      else
+        call fit_isolation_tree(trees(k),z(:,features(k)%values),y,tree_weights)
+      end if
     end do
     call move_alloc(trees,self%estimators_); call move_alloc(features,self%estimators_features_)
     call move_alloc(samples,self%estimators_samples_)
     self%n_estimators_=self%n_estimators; self%n_features_in_=p; self%max_samples_=m; self%max_features_=nf
     self%offset_=-.5_dp
     if(self%contamination/=-1) then
-      scores=self%score_samples(z); order=argsort(scores); position=1+(n-1)*self%contamination
+      if(present(sparse_input))then
+        scores=self%score_samples(csr_from_csc(design))
+      else
+        scores=self%score_samples(z)
+      end if
+      order=argsort(scores);position=1+(n-1)*self%contamination
       lo=floor(position); hi=ceiling(position)
       self%offset_=scores(order(lo))+(position-lo)*(scores(order(hi))-scores(order(lo)))
     end if
@@ -210,12 +257,12 @@ contains
     type(ieee_status_type)::status
     real(real32)::summed
     integer::i,e,first,last,destination,start
-    call x%validate()
     call require(x%n_rows>0.and.x%n_cols>0,'IsolationForest CSR features must be nonempty')
+    z=csr_active_prefix(x)
     ! Source CSR real64->float32 casts each stored value, then sorts/coalesces
     ! in float32 arithmetic. It accepts NaN/Inf and cast/duplicate overflow.
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
-    z=x;z%data=real(real(x%data,real32),dp);z=svm_sorted(z)
+    z%data=real(real(z%data,real32),dp);z=svm_sorted(z)
     destination=1
     do i=1,x%n_rows
       first=z%indptr(i);last=z%indptr(i+1)-1;start=destination;z%indptr(i)=destination
@@ -332,5 +379,74 @@ contains
       end do
       leaves(i)=node
     end do
+  end function
+  function float_csc(x)result(z)
+    type(csc_matrix),intent(in)::x
+    type(csc_matrix)::z
+    type(csr_matrix)::view,canonical
+    integer::active
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'IsolationForest CSC features must be nonempty')
+    active=x%nnz();view%n_rows=x%n_cols;view%n_cols=x%n_rows
+    view%indptr=x%indptr;view%indices=x%indices(:active);view%data=x%data(:active)
+    canonical=float_sparse(view);z%n_rows=x%n_rows;z%n_cols=x%n_cols
+    call move_alloc(canonical%indptr,z%indptr);call move_alloc(canonical%indices,z%indices);call move_alloc(canonical%data,z%data)
+  end function
+  function csc_columns(x,columns)result(z)
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::columns(:)
+    type(csc_matrix)::z
+    integer::j,col,first,last,k
+    integer(int64)::stored
+    call require(all(columns>=1).and.all(columns<=x%n_cols),'IsolationForest selected column out of bounds')
+    stored=0
+    do j=1,size(columns)
+      col=columns(j);stored=stored+x%indptr(col+1)-x%indptr(col)
+    end do
+    call require(stored<int(huge(1),int64),'IsolationForest selected storage exceeds index range')
+    z%n_rows=x%n_rows;z%n_cols=size(columns)
+    allocate(z%indptr(z%n_cols+1),z%indices(int(stored)),z%data(int(stored)));z%indptr(1)=1;k=1
+    do j=1,size(columns)
+      col=columns(j);first=x%indptr(col);last=x%indptr(col+1)-1
+      z%indices(k:k+last-first)=x%indices(first:last);z%data(k:k+last-first)=x%data(first:last)
+      k=k+last-first+1;z%indptr(j+1)=k
+    end do
+  end function
+  function fit_predict_csr(self,x,sample_weight,random_state)result(labels)
+    class(isolation_forest),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    integer::labels(x%n_rows)
+    call self%fit(x,sample_weight,random_state);labels=self%predict(x)
+  end function
+  function fit_predict_csc(self,x,sample_weight,random_state)result(labels)
+    class(isolation_forest),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    integer::labels(x%n_rows)
+    call self%fit(x,sample_weight,random_state);labels=self%predict(x)
+  end function
+  function score_samples_csc(self,x)result(values)
+    class(isolation_forest),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp)::values(x%n_rows)
+    call require(allocated(self%estimators_),'IsolationForest is not fitted')
+    values=self%score_samples(csr_from_csc(x))
+  end function
+  function decision_csc(self,x)result(values)
+    class(isolation_forest),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp)::values(x%n_rows)
+    call require(allocated(self%estimators_),'IsolationForest is not fitted')
+    values=self%decision_function(csr_from_csc(x))
+  end function
+  function predict_csc(self,x)result(values)
+    class(isolation_forest),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer::values(x%n_rows)
+    call require(allocated(self%estimators_),'IsolationForest is not fitted')
+    values=self%predict(csr_from_csc(x))
   end function
 end module

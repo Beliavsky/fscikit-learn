@@ -21,6 +21,9 @@ module sklearn_tree
   private
   public :: clone_tree_regression
   public :: fit_isolation_tree
+  interface fit_isolation_tree
+    module procedure fit_isolation_tree_dense,fit_isolation_tree_csc
+  end interface
   public :: fit_boosting_tree
   public :: fit_forest_tree,check_tree_queries,prepare_tree_queries,prepare_tree_training_csc
   interface check_tree_queries
@@ -1641,13 +1644,30 @@ contains
   end subroutine
   ! Internal IsolationForest adapter for sklearn's ExtraTree.fit(check_input=False).
   ! Its bagging path supplies no missing-feature mask, unlike public tree fitting.
-  subroutine fit_isolation_tree(self,x,y,sample_weight)
+  subroutine fit_isolation_tree_dense(self,x,y,sample_weight)
     use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
     type(decision_tree_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:),sample_weight(:)
     type(ieee_status_type)::status
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     call build_weighted_tree(self,x,y,[integer::],self%criterion,sample_weight,check_input=.false.)
+    if(self%nodes_(1)%n_samples==0)then
+      ! Preserve the established finite adapter for an empty weighted root.
+      self%nodes_(1)%value=0;self%nodes_(1)%values=0;self%nodes_(1)%impurity=0
+      self%feature_importances_=0
+    end if
+    call ieee_set_status(status)
+  end subroutine
+  subroutine fit_isolation_tree_csc(self,x,y,sample_weight)
+    use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
+    type(decision_tree_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:),sample_weight(:)
+    real(dp),allocatable::dummy(:,:)
+    type(ieee_status_type)::status
+    allocate(dummy(0,x%n_cols))
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call build_weighted_tree(self,dummy,y,[integer::],self%criterion,sample_weight,check_input=.false.,sparse_design=x)
     if(self%nodes_(1)%n_samples==0)then
       ! Preserve the established finite adapter for an empty weighted root.
       self%nodes_(1)%value=0;self%nodes_(1)%values=0;self%nodes_(1)%impurity=0

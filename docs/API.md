@@ -27943,3 +27943,31 @@ Generic search remains dense-input and composition retains its existing
 storage limits. Generic borrowed-stream propagation, global random_state=None,
 parallel n_jobs, verbose controls, complete feature-name/dataframe behavior
 and universal failed-call state/validation parity remain outside this addition.
+
+
+### IsolationForest CSR/CSC fitting and CSC queries (2026-12-17)
+
+`isolation_forest%fit` and `%fit_predict` now accept dense, CSR and CSC
+inputs, including optional final borrowed `legacy_random_state` arguments
+on all layouts. `score_samples`, `decision_function` and `predict` now also
+accept CSC inputs alongside their existing dense/CSR forms. Warm fits can
+mix layouts while retaining the existing feature-width constraint.
+
+Sparse fits own a float32-canonical CSC copy, gather sampled features by
+compressed columns and use an unchecked sparse IsolationForest tree entry.
+They do not allocate a dense feature matrix. Contamination offsets use the
+canonical fitted CSC data converted to CSR, matching sklearn's internal
+scoring route. CSC queries convert to owned CSR and reuse existing scoring.
+
+As in sklearn 1.6.1 IsolationForest, NaN, infinity and float32 cast/sum
+overflow are accepted in feature data. Sparse query NaNs follow right
+branches; dense queries retain their existing learned routing. Duplicate
+and unsorted entries, explicit zeros and valid inactive capacity are
+retained in caller-owned arrays. CSR queries now normalize only the active
+compressed prefix. Structural native sparse-buffer validation still applies.
+
+Sampling, tree-seed order, path-length scoring, bootstrap weights, warm
+no-growth behavior and borrowed-stream lifetimes retain their existing
+contracts. Existing cached-sample/empty-root adaptations and invalid-call
+restrictions remain identified separately. Generic composition/search,
+global None and universal failed-call validation/state parity remain gaps.

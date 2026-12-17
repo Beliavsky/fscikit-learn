@@ -29942,3 +29942,42 @@ appended only.
   Generic streams, global None, parallel/verbose controls, full dataframe/name
   behavior, remaining storage restrictions, universal failed-call parity and
   full sklearn functionality remain outstanding.
+
+
+2026-12-17 - IsolationForest sparse fitting and CSC queries
+- Added CSR/CSC fit and fit_predict with optional borrowed streams, plus CSC
+  score_samples, decision_function and predict (seven new public overloads).
+  Sparse fitting uses owned canonical CSC, compressed feature gathering and
+  an unchecked CSC tree entry. Contamination scoring uses fitted CSC->CSR;
+  queries retain the existing float32 duplicate and sparse NaN routing rules.
+- Extended CSR conversion to active-prefix handling while retaining caller
+  buffers. No dense feature design is allocated on sparse paths. Existing
+  source sampling, seed batching, path scoring and warm behavior are retained.
+- Fresh checked fpm consumer: eight native suites pass. New actual pinned
+  sklearn 1.6.1 oracle: 840 workflows / 5,040 fits / 424,032 groups and 90,720
+  exact sampled RNG values. Predictions, scores, decisions, thresholds,
+  sampled indices and compared metadata are exact. Value/mass/impurity/
+  importance maxima: 2.220446049250313e-16 / 1.7763568394002505e-15 /
+  3.552713678800501e-15 / 7.632783294297951e-15. No tolerance or corpus
+  reduction; 2,880 expected Source cast-overflow warnings are recorded.
+- Corpus includes CSR/CSC and mixed dense/sparse warm transitions, cached
+  normals, shared/switched/scalar streams, uint32 max stream seeds, bootstrap
+  and zero-weight rows, sample/feature subsets, contamination, unsorted and
+  duplicate/cancellation/long-run storage, inactive tails and NaN/Inf/overflow.
+- Retained streams: 144 workflows / 864 fits / 67,968 groups / 15,552 exact
+  RNG observations. Retained CSR: 792 fixtures / 56,064 groups, preserving
+  24 paired rejections. Existing FEATURE_THRESHOLD=0 reference runtime,
+  cached-sample and empty-root qualifications remain in evidence/docs.
+- Wide sparse fit/query memory (512 x 200,000): 23,355,392 CSR / 22,040,576
+  CSC bytes, versus 819,200,000 dense bytes. Both 128 MiB gates pass.
+- Audit against 17861f09 reconstructs the entire original tree/controller
+  modules after removing only storage dispatch/wrappers and active-prefix
+  handling; all prior splitting, sampling and scoring math is unchanged.
+- Removed owned Temp workspace (450 files, 103,359,410 bytes), 11 hash-verified
+  executables (72,540,197 bytes) and 434,750 loose bytes, including old CSR IO:
+  176,334,357 logical bytes total. Compact evidence is retained under
+  validation/results/isolation_storage.
+- API/work log appended and coverage inserted preserving historical bytes.
+  MIT licensing and sklearn BSD attribution retained. No new estimator name.
+  Composition/search, global None, universal failed-call parity and full
+  sklearn functionality remain outstanding.
