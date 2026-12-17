@@ -27853,3 +27853,31 @@ fit validation covers dense/CSR/CSC bare estimators and dense/CSR Pipeline
 fits. Generic sparse search and arbitrary AdaBoost base estimators remain
 outside this addition. Existing native zero-valued control extensions and
 other typed/native restrictions remain identified separately.
+
+
+### RandomTreesEmbedding borrowed streams (2026-12-17)
+
+`random_trees_embedding%fit`, `%fit_transform` and `%fit_transform_csr`
+accept an optional final `random_state` argument of type
+`legacy_random_state`. This method argument adapts sklearn's constructor
+RandomState-object behavior; the native stored integer `random_state`
+continues to supply scalar-seed behavior when the argument is absent.
+A supplied stream overrides that stored integer, is borrowed only during
+the call, and has no retained association after fitting.
+
+A shared stream first draws one uniform random target per training row,
+then supplies forest tree seeds without reseeding. Warm-start growth skips
+one seed draw per old estimator before drawing the new seeds. No-growth
+warm fits regenerate targets and leaf encodings but draw no tree seeds.
+Integer calls restart their local RNG between target generation and forest
+seeding, as sklearn does when check_random_state receives the integer
+separately in fit_transform and Forest.fit. Gaussian caches survive these
+uniform/integer draws. Transform, apply, decision paths, names and sample
+queries do not consume the caller's stream.
+
+Parameter checks precede target draws; feature, sample-weight and warm-fit
+checks follow target generation. Existing native invalid-call restrictions
+and warm feature-width checks remain; universal exception/state parity is
+not established. This addition retains dense input support and the existing
+dense/CSR output methods. Direct sparse input and generic composition/search
+integration for this estimator remain separate translation gaps.

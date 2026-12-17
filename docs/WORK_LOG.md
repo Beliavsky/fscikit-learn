@@ -29829,3 +29829,36 @@ appended only.
   bytes, and retained sklearn attribution. MIT project licensing unchanged.
   No new estimator name; sparse generic search, arbitrary AdaBoost bases and
   complete sklearn functionality remain outside this addition.
+
+
+2026-12-17 - RandomTreesEmbedding borrowed streams
+- Added optional final legacy_random_state arguments to fit, fit_transform
+  and fit_transform_csr. Per-call borrowing has no retained association.
+  Supplied streams override the stored scalar seed, share target and forest
+  draws, and preserve cached normals. Scalar reseeding remains unchanged.
+- Matched warm-growth old-seed skipping and no-growth target-only draws;
+  moved parameter checks before targets and data/weight checks after targets.
+  Existing native invalid-call and warm-width restrictions remain documented.
+- Fresh checked fpm consumer: seven native suites pass. New actual pinned
+  sklearn 1.6.1 reference: 576 workflows, 2,304 fits, 145,152 groups and
+  41,472 exact sampled RNG values. All compared fields except impurity and
+  importance are exact; maxima there are 2.7755575615628914e-17 and
+  2.220446049250313e-16. Corpus includes uint32 max seeds, cached normals,
+  shared/switched/scalar streams, missing/all-missing/constant features,
+  weights, fractional controls, three fit forms and warm/cold transitions.
+- Retained legacy: 245 fixtures, 295 fits, 7,965 groups. Retained missing:
+  84 fixtures, 168 fits, 4,536 groups. All 17 existing guards pass. Sparse
+  output memory: 31,870,976-byte peak; dense alternatives 536,870,912 and
+  536,739,840 bytes. Existing FEATURE_THRESHOLD=0 reference qualification
+  and all runtime/source hashes are retained in validation evidence.
+- Complete source audit against ce8751ca reconstructs the original module
+  after removing only reviewed stream/validation changes; all tree, encoding,
+  importances and query calculations are unchanged. No other source changed.
+- Removed verified owned Temp workspace (437 files, 102,615,090 bytes), nine
+  hash-verified executables (70,464,405 bytes) and 97,718 loose bytes:
+  173,177,213 logical bytes total. Compact reports remain under
+  validation/results/embedding_streams.
+- Appended API/work log and inserted coverage preserving historical bytes.
+  sklearn BSD attribution retained; project remains MIT. No estimator name
+  added. Direct sparse RTE input, generic composition/search integration,
+  global None, general failed-call parity and full translation remain gaps.

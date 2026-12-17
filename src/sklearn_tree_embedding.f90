@@ -60,27 +60,21 @@ contains
     real(dp), intent(in) :: value
     self%min_samples_split=0; call self%split_control_%set(value)
   end subroutine
-  subroutine embedding_fit(self,x,sample_weight)
+  subroutine embedding_fit(self,x,sample_weight,random_state)
     class(random_trees_embedding), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), intent(in), optional :: sample_weight(:)
     type(extra_tree_regressor), allocatable :: trees(:)
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(legacy_random_state),target::local_rng
+    type(legacy_random_state),pointer::rng
     integer, allocatable :: leaves(:,:)
     real(dp), allocatable :: importances(:,:)
     real(dp) :: total
     integer :: n,p,old,i,j,ignored,count_split,depth,min_leaf,min_split
     n=size(x,1);p=size(x,2)
-    call require(n>0.and.p>0,'tree embedding training features must be nonempty')
-    call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'tree embedding training features contain infinity')
-    do j=1,p
-      do i=1,n
-        if(ieee_is_nan(x(i,j)))cycle
-        call require(abs(x(i,j))<=real(huge(0._real32),dp),'tree embedding training features exceed float32 range')
-      end do
-    end do
     call require(self%n_estimators>0.and.self%n_estimators<huge(1),'invalid tree embedding estimator count')
-    call require(self%random_state>=0,'tree embedding seed must be nonnegative')
+    if(.not.present(random_state))call require(self%random_state>=0,'tree embedding seed must be nonnegative')
     call require(self%max_depth>=-1,'invalid tree embedding depth')
     min_leaf=self%leaf_control_%resolve(self%min_samples_leaf,n,1,.false.)
     min_split=self%split_control_%resolve(self%min_samples_split,n,2,.true.)
@@ -90,6 +84,21 @@ contains
       'tree embedding weighted leaf fraction must be in [0,.5]')
     call require(ieee_is_finite(self%min_impurity_decrease),'tree embedding impurity decrease must be finite')
     call require(self%min_impurity_decrease>=0,'tree embedding impurity decrease must be nonnegative')
+    ! fit_transform draws targets before Forest.fit validates X and weights.
+    if(present(random_state))then
+      rng=>random_state
+    else
+      call local_rng%seed(self%random_state);rng=>local_rng
+    end if
+    self%random_target_=[(rng%uniform(),i=1,n)]
+    call require(n>0.and.p>0,'tree embedding training features must be nonempty')
+    call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'tree embedding training features contain infinity')
+    do j=1,p
+      do i=1,n
+        if(ieee_is_nan(x(i,j)))cycle
+        call require(abs(x(i,j))<=real(huge(0._real32),dp),'tree embedding training features exceed float32 range')
+      end do
+    end do
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'tree embedding weight length mismatch')
       call require(all(ieee_is_finite(sample_weight)),'tree embedding weights must be finite')
@@ -100,14 +109,14 @@ contains
       call require(p==self%n_features_in_,'warm tree embedding feature width changed')
       call require(self%n_estimators>=old,'warm tree embedding cannot remove estimators')
     end if
-    call rng%seed(self%random_state)
-    self%random_target_=[(rng%uniform(),i=1,n)]
-    ! Forest tree seeds start from a fresh scalar-seeded RNG, not the state
-    ! advanced while drawing random targets. Warm fits skip all old seed draws.
-    call rng%seed(self%random_state)
-    do i=1,old
-      ignored=rng%integer_index(2147483647)
-    end do
+    ! Scalar seeds restart for Forest.fit; borrowed streams continue after y.
+    if(.not.present(random_state))call rng%seed(self%random_state)
+    ! No-growth warm fits draw targets but skip the seed loop entirely.
+    if(self%n_estimators>old)then
+      do i=1,old
+        ignored=rng%integer_index(2147483647)
+      end do
+    end if
     allocate(trees(self%n_estimators))
     if(old>0) trees(:old)=self%estimators_
     depth=self%max_depth; if(depth==-1) depth=huge(1)
@@ -169,12 +178,13 @@ contains
     integer, allocatable :: leaves(:,:)
     leaves=self%apply(x); encoded=self%one_hot_encoder_%transform(real(leaves,dp))
   end function
-  function embedding_fit_transform(self,x,sample_weight) result(encoded)
+  function embedding_fit_transform(self,x,sample_weight,random_state) result(encoded)
     class(random_trees_embedding), intent(inout) :: self
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
     real(dp), intent(in), optional :: sample_weight(:)
     real(dp), allocatable :: encoded(:,:)
-    call self%fit(x,sample_weight); encoded=self%transform(x)
+    call self%fit(x,sample_weight,random_state); encoded=self%transform(x)
   end function
   function embedding_transform_csr(self,x) result(encoded)
     class(random_trees_embedding), intent(in) :: self
@@ -183,12 +193,13 @@ contains
     integer, allocatable :: leaves(:,:)
     leaves=self%apply(x); encoded=self%one_hot_encoder_%transform_csr(real(leaves,dp))
   end function
-  function embedding_fit_transform_csr(self,x,sample_weight) result(encoded)
+  function embedding_fit_transform_csr(self,x,sample_weight,random_state) result(encoded)
     class(random_trees_embedding), intent(inout) :: self
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: sample_weight(:)
     type(csr_matrix) :: encoded
-    call self%fit(x,sample_weight); encoded=self%transform_csr(x)
+    call self%fit(x,sample_weight,random_state); encoded=self%transform_csr(x)
   end function
   function embedding_path_csr(self,x,n_nodes_ptr) result(indicator)
     class(random_trees_embedding), intent(in) :: self

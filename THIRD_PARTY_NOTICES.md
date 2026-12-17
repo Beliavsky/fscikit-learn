@@ -6264,3 +6264,7 @@ Typed None tree depth/leaf/feature search controls follow sklearn 1.6.1
 tree/_classes.py, ensemble/_forest.py, ensemble/_gb.py and
 ensemble/_weight_boosting.py under retained sklearn BSD terms. Native typed
 parameter mappings and nested-search integration are MIT contributions.
+
+RandomTreesEmbedding borrowed-stream target and tree-seed ordering follows
+sklearn 1.6.1 ensemble/_forest.py and ensemble/_base.py under the retained
+BSD license. The optional method-stream adapter is an MIT contribution.
