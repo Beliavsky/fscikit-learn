@@ -1568,7 +1568,8 @@ contains
       do i=1,size(weights);weights(i)=ieee_product(weights(i),factors(i));end do
     end if
   end function
-  subroutine classifier_fit(self,x,y,sample_weight)
+  subroutine classifier_fit(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(decision_tree_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
@@ -1580,7 +1581,7 @@ contains
     block
       real(dp),allocatable::weights(:)
       weights=classification_weights(self,reshape(y,[size(y),1]),sample_weight)
-      call build_weighted_tree(self,x,real(y,dp),self%classes_,self%criterion,weights,expanded_class_weight=.true.)
+      call build_weighted_tree(self,x,real(y,dp),self%classes_,self%criterion,weights,expanded_class_weight=.true.,random_stream=random_state)
     end block
   end subroutine
   ! Forests supply an outer-validated missing mask even with monotonic controls.
@@ -1616,14 +1617,16 @@ contains
     end if
     call ieee_set_status(status)
   end subroutine
-  subroutine regressor_fit(self,x,y,sample_weight)
+  subroutine regressor_fit(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(decision_tree_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), intent(in), optional :: sample_weight(:)
+    if(present(random_state))call check_x(reshape(y,[size(y),1]))
     if(present(sample_weight)) then
-      call build_weighted_tree(self,x,y,[integer::],self%criterion,sample_weight)
+      call build_weighted_tree(self,x,y,[integer::],self%criterion,sample_weight,random_stream=random_state)
     else
-      call build_weighted_tree(self,x,y,[integer::],self%criterion,spread(1._dp,1,size(y)))
+      call build_weighted_tree(self,x,y,[integer::],self%criterion,spread(1._dp,1,size(y)),random_stream=random_state)
     end if
   end subroutine
   ! Internal ensemble entry: consume the same mutable RandomState as sklearn.
@@ -1728,7 +1731,8 @@ contains
     allocate(flat(self%class_offsets_(q+1)-1))
     do k=1,q;flat(self%class_offsets_(k):self%class_offsets_(k+1)-1)=self%classes_multi_(k)%values;end do
   end subroutine
-  subroutine classifier_fit_multi(self,x,y,sample_weight)
+  subroutine classifier_fit_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(decision_tree_classifier),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)
@@ -1740,20 +1744,22 @@ contains
     call prepare_class_labels(self,y,flat)
     weights=classification_weights(self,y,sample_weight)
     call build_weighted_tree(self,x,real(y(:,1),dp),flat,self%criterion,weights, &
-      class_targets=y,class_offsets=self%class_offsets_,expanded_class_weight=.true.)
+      class_targets=y,class_offsets=self%class_offsets_,expanded_class_weight=.true.,random_stream=random_state)
   end subroutine
-  subroutine regressor_fit_multi(self,x,y,sample_weight)
+  subroutine regressor_fit_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(decision_tree_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     call check_tree_training(self,x,size(y,1),self%criterion);call require(size(y,2)>0,'tree targets require at least one output')
     if(present(sample_weight))then
-      call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,sample_weight,targets=y)
+      call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,sample_weight,targets=y,random_stream=random_state)
     else
-      call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,spread(1._dp,1,size(y,1)),targets=y)
+      call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,spread(1._dp,1,size(y,1)),targets=y,random_stream=random_state)
     end if
   end subroutine
-  subroutine extra_classifier_fit(self,x,y,sample_weight)
+  subroutine extra_classifier_fit(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(extra_tree_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
@@ -1766,20 +1772,23 @@ contains
     call prepare_class_labels(self,reshape(y,[size(y),1]),flat)
     weights=classification_weights(self,reshape(y,[size(y),1]),sample_weight)
     nf=self%feature_control_%resolve(self%max_features,size(x,2),.true.)
-    call build_weighted_tree(self,x,real(y,dp),self%classes_,self%criterion,weights,nf,expanded_class_weight=.true.)
+    call build_weighted_tree(self,x,real(y,dp),self%classes_,self%criterion,weights,nf,expanded_class_weight=.true.,random_stream=random_state)
   end subroutine
-  subroutine extra_regressor_fit(self,x,y,sample_weight)
+  subroutine extra_regressor_fit(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(extra_tree_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), intent(in), optional :: sample_weight(:)
     real(dp) :: weights(size(y))
+    if(present(random_state))call check_x(reshape(y,[size(y),1]))
     call check_tree_training(self,x,size(y),self%criterion); self%random_thresholds=.true.; weights=1
     if(present(sample_weight)) then
       call require(size(sample_weight)==size(y),'tree sample weight length mismatch'); weights=sample_weight
     end if
-    call build_weighted_tree(self,x,y,[integer::],self%criterion,weights)
+    call build_weighted_tree(self,x,y,[integer::],self%criterion,weights,random_stream=random_state)
   end subroutine
-  subroutine extra_classifier_fit_multi(self,x,y,sample_weight)
+  subroutine extra_classifier_fit_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(extra_tree_classifier),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)
@@ -1793,18 +1802,19 @@ contains
     nf=self%feature_control_%resolve(self%max_features,size(x,2),.true.)
     weights=classification_weights(self,y,sample_weight)
     call build_weighted_tree(self,x,real(y(:,1),dp),flat,self%criterion,weights,nf, &
-      class_targets=y,class_offsets=self%class_offsets_,expanded_class_weight=.true.)
+      class_targets=y,class_offsets=self%class_offsets_,expanded_class_weight=.true.,random_stream=random_state)
   end subroutine
-  subroutine extra_regressor_fit_multi(self,x,y,sample_weight)
+  subroutine extra_regressor_fit_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(extra_tree_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     call check_tree_training(self,x,size(y,1),self%criterion);call require(size(y,2)>0,'tree targets require at least one output')
     self%random_thresholds=.true.
     if(present(sample_weight))then
-      call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,sample_weight,targets=y)
+      call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,sample_weight,targets=y,random_stream=random_state)
     else
-      call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,spread(1._dp,1,size(y,1)),targets=y)
+      call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,spread(1._dp,1,size(y,1)),targets=y,random_stream=random_state)
     end if
   end subroutine
   subroutine pruning_mask(self,leaves,path,alpha)
@@ -1845,13 +1855,17 @@ contains
       if(leaves(old)) then
         self%nodes_(node)%left=0;self%nodes_(node)%right=0
         self%nodes_(node)%feature=0;self%nodes_(node)%threshold=0
+        ! Source _add_node leaves retain zero-initialized missing-direction metadata.
+        self%nodes_(node)%missing_go_left=.false.
       else
         left=copy_branch(original(old)%left,depth+1);right=copy_branch(original(old)%right,depth+1)
         self%nodes_(node)%left=left;self%nodes_(node)%right=right
       end if
     end function
   end subroutine
-  function classifier_pruning_path(self,x,y,sample_weight) result(path)
+  function classifier_pruning_path(self,x,y,sample_weight,random_state) result(path)
+    type(legacy_random_state),optional,intent(in)::random_state
+    type(legacy_random_state)::local_stream
     class(decision_tree_classifier), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
@@ -1859,18 +1873,34 @@ contains
     type(tree_pruning_path) :: path
     class(decision_tree_classifier), allocatable :: copied
     allocate(copied,source=self);copied%ccp_alpha=0
-    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+    if(present(random_state))then
+      local_stream=random_state
+      call copied%fit(x,y,sample_weight,random_state=local_stream)
+    else
+      call copied%fit(x,y,sample_weight)
+    end if
+    path=fitted_pruning_path(copied)
   end function
-  function regressor_pruning_path(self,x,y,sample_weight) result(path)
+  function regressor_pruning_path(self,x,y,sample_weight,random_state) result(path)
+    type(legacy_random_state),optional,intent(in)::random_state
+    type(legacy_random_state)::local_stream
     class(decision_tree_regressor), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: sample_weight(:)
     type(tree_pruning_path) :: path
     class(decision_tree_regressor), allocatable :: copied
     allocate(copied,source=self);copied%ccp_alpha=0
-    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+    if(present(random_state))then
+      local_stream=random_state
+      call copied%fit(x,y,sample_weight,random_state=local_stream)
+    else
+      call copied%fit(x,y,sample_weight)
+    end if
+    path=fitted_pruning_path(copied)
   end function
-  function classifier_pruning_multi(self,x,y,sample_weight)result(path)
+  function classifier_pruning_multi(self,x,y,sample_weight,random_state)result(path)
+    type(legacy_random_state),optional,intent(in)::random_state
+    type(legacy_random_state)::local_stream
     class(decision_tree_classifier),intent(in)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)
@@ -1878,16 +1908,30 @@ contains
     type(tree_pruning_path)::path
     class(decision_tree_classifier),allocatable::copied
     allocate(copied,source=self);copied%ccp_alpha=0
-    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+    if(present(random_state))then
+      local_stream=random_state
+      call copied%fit(x,y,sample_weight,random_state=local_stream)
+    else
+      call copied%fit(x,y,sample_weight)
+    end if
+    path=fitted_pruning_path(copied)
   end function
-  function regressor_pruning_multi(self,x,y,sample_weight)result(path)
+  function regressor_pruning_multi(self,x,y,sample_weight,random_state)result(path)
+    type(legacy_random_state),optional,intent(in)::random_state
+    type(legacy_random_state)::local_stream
     class(decision_tree_regressor),intent(in)::self
     real(dp),intent(in)::x(:,:),y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     type(tree_pruning_path)::path
     class(decision_tree_regressor),allocatable::copied
     allocate(copied,source=self);copied%ccp_alpha=0
-    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+    if(present(random_state))then
+      local_stream=random_state
+      call copied%fit(x,y,sample_weight,random_state=local_stream)
+    else
+      call copied%fit(x,y,sample_weight)
+    end if
+    path=fitted_pruning_path(copied)
   end function
   subroutine check_tree_queries_dense(self,x)
     class(tree_storage), intent(in) :: self
@@ -2499,7 +2543,8 @@ contains
     call move_alloc(canonical%indptr,design%indptr);call move_alloc(canonical%indices,design%indices)
     call move_alloc(canonical%data,design%data)
   end function
-  subroutine classifier_fit_csc_multi(self,x,y,sample_weight)
+  subroutine classifier_fit_csc_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(decision_tree_classifier),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
@@ -2518,9 +2563,10 @@ contains
       self%random_thresholds=.true.;nf=self%feature_control_%resolve(self%max_features,x%n_cols,.true.)
     end select
     call build_weighted_tree(self,dummy,real(y(:,1),dp),flat,self%criterion,weights,nf, &
-      class_targets=y,class_offsets=self%class_offsets_,expanded_class_weight=.true.,check_input=.false.,sparse_design=design)
+      class_targets=y,class_offsets=self%class_offsets_,expanded_class_weight=.true.,check_input=.false.,sparse_design=design,random_stream=random_state)
   end subroutine
-  subroutine regressor_fit_csc_multi(self,x,y,sample_weight)
+  subroutine regressor_fit_csc_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(decision_tree_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -2534,30 +2580,35 @@ contains
     class is(extra_tree_regressor);self%random_thresholds=.true.
     end select
     call build_weighted_tree(self,dummy,y(:,1),[integer::],self%criterion,weights, &
-      targets=y,check_input=.false.,sparse_design=design)
+      targets=y,check_input=.false.,sparse_design=design,random_stream=random_state)
   end subroutine
-  subroutine classifier_fit_csc_single(self,x,y,sample_weight)
+  subroutine classifier_fit_csc_single(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(decision_tree_classifier),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call classifier_fit_csc_multi(self,x,reshape(y,[size(y),1]),sample_weight)
+    call classifier_fit_csc_multi(self,x,reshape(y,[size(y),1]),sample_weight,random_state=random_state)
   end subroutine
-  subroutine classifier_fit_csr_single(self,x,y,sample_weight)
+  subroutine classifier_fit_csr_single(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(decision_tree_classifier),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call classifier_fit_csc_single(self,csc_from_csr(x),y,sample_weight)
+    call classifier_fit_csc_single(self,csc_from_csr(x),y,sample_weight,random_state=random_state)
   end subroutine
-  subroutine classifier_fit_csr_multi(self,x,y,sample_weight)
+  subroutine classifier_fit_csr_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(decision_tree_classifier),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call classifier_fit_csc_multi(self,csc_from_csr(x),y,sample_weight)
+    call classifier_fit_csc_multi(self,csc_from_csr(x),y,sample_weight,random_state=random_state)
   end subroutine
-  function classifier_pruning_csr_single(self,x,y,sample_weight)result(path)
+  function classifier_pruning_csr_single(self,x,y,sample_weight,random_state)result(path)
+    type(legacy_random_state),optional,intent(in)::random_state
+    type(legacy_random_state)::local_stream
     class(decision_tree_classifier),intent(in)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -2565,60 +2616,95 @@ contains
     type(tree_pruning_path)::path
     class(decision_tree_classifier),allocatable::copied
     allocate(copied,source=self);copied%ccp_alpha=0
-    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+    if(present(random_state))then
+      local_stream=random_state
+      call copied%fit(x,y,sample_weight,random_state=local_stream)
+    else
+      call copied%fit(x,y,sample_weight)
+    end if
+    path=fitted_pruning_path(copied)
   end function
-  function classifier_pruning_csr_multi(self,x,y,sample_weight)result(path)
+  function classifier_pruning_csr_multi(self,x,y,sample_weight,random_state)result(path)
+    type(legacy_random_state),optional,intent(in)::random_state
+    type(legacy_random_state)::local_stream
     class(decision_tree_classifier),intent(in)::self
     type(csr_matrix),intent(in)::x
-    integer,intent(in)::y(:,:)
-    real(dp),optional,intent(in)::sample_weight(:)
-    type(tree_pruning_path)::path
-    class(decision_tree_classifier),allocatable::copied
-    allocate(copied,source=self);copied%ccp_alpha=0
-    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
-  end function
-  function classifier_pruning_csc_single(self,x,y,sample_weight)result(path)
-    class(decision_tree_classifier),intent(in)::self
-    type(csc_matrix),intent(in)::x
-    integer,intent(in)::y(:)
-    real(dp),optional,intent(in)::sample_weight(:)
-    type(tree_pruning_path)::path
-    class(decision_tree_classifier),allocatable::copied
-    allocate(copied,source=self);copied%ccp_alpha=0
-    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
-  end function
-  function classifier_pruning_csc_multi(self,x,y,sample_weight)result(path)
-    class(decision_tree_classifier),intent(in)::self
-    type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     type(tree_pruning_path)::path
     class(decision_tree_classifier),allocatable::copied
     allocate(copied,source=self);copied%ccp_alpha=0
-    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+    if(present(random_state))then
+      local_stream=random_state
+      call copied%fit(x,y,sample_weight,random_state=local_stream)
+    else
+      call copied%fit(x,y,sample_weight)
+    end if
+    path=fitted_pruning_path(copied)
   end function
-  subroutine regressor_fit_csc_single(self,x,y,sample_weight)
+  function classifier_pruning_csc_single(self,x,y,sample_weight,random_state)result(path)
+    type(legacy_random_state),optional,intent(in)::random_state
+    type(legacy_random_state)::local_stream
+    class(decision_tree_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(tree_pruning_path)::path
+    class(decision_tree_classifier),allocatable::copied
+    allocate(copied,source=self);copied%ccp_alpha=0
+    if(present(random_state))then
+      local_stream=random_state
+      call copied%fit(x,y,sample_weight,random_state=local_stream)
+    else
+      call copied%fit(x,y,sample_weight)
+    end if
+    path=fitted_pruning_path(copied)
+  end function
+  function classifier_pruning_csc_multi(self,x,y,sample_weight,random_state)result(path)
+    type(legacy_random_state),optional,intent(in)::random_state
+    type(legacy_random_state)::local_stream
+    class(decision_tree_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(tree_pruning_path)::path
+    class(decision_tree_classifier),allocatable::copied
+    allocate(copied,source=self);copied%ccp_alpha=0
+    if(present(random_state))then
+      local_stream=random_state
+      call copied%fit(x,y,sample_weight,random_state=local_stream)
+    else
+      call copied%fit(x,y,sample_weight)
+    end if
+    path=fitted_pruning_path(copied)
+  end function
+  subroutine regressor_fit_csc_single(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(decision_tree_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call regressor_fit_csc_multi(self,x,reshape(y,[size(y),1]),sample_weight)
+    call regressor_fit_csc_multi(self,x,reshape(y,[size(y),1]),sample_weight,random_state=random_state)
   end subroutine
-  subroutine regressor_fit_csr_single(self,x,y,sample_weight)
+  subroutine regressor_fit_csr_single(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(decision_tree_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call regressor_fit_csc_single(self,csc_from_csr(x),y,sample_weight)
+    call regressor_fit_csc_single(self,csc_from_csr(x),y,sample_weight,random_state=random_state)
   end subroutine
-  subroutine regressor_fit_csr_multi(self,x,y,sample_weight)
+  subroutine regressor_fit_csr_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,intent(inout)::random_state
     class(decision_tree_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call regressor_fit_csc_multi(self,csc_from_csr(x),y,sample_weight)
+    call regressor_fit_csc_multi(self,csc_from_csr(x),y,sample_weight,random_state=random_state)
   end subroutine
-  function regressor_pruning_csr_single(self,x,y,sample_weight)result(path)
+  function regressor_pruning_csr_single(self,x,y,sample_weight,random_state)result(path)
+    type(legacy_random_state),optional,intent(in)::random_state
+    type(legacy_random_state)::local_stream
     class(decision_tree_regressor),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -2626,9 +2712,17 @@ contains
     type(tree_pruning_path)::path
     class(decision_tree_regressor),allocatable::copied
     allocate(copied,source=self);copied%ccp_alpha=0
-    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+    if(present(random_state))then
+      local_stream=random_state
+      call copied%fit(x,y,sample_weight,random_state=local_stream)
+    else
+      call copied%fit(x,y,sample_weight)
+    end if
+    path=fitted_pruning_path(copied)
   end function
-  function regressor_pruning_csr_multi(self,x,y,sample_weight)result(path)
+  function regressor_pruning_csr_multi(self,x,y,sample_weight,random_state)result(path)
+    type(legacy_random_state),optional,intent(in)::random_state
+    type(legacy_random_state)::local_stream
     class(decision_tree_regressor),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -2636,9 +2730,17 @@ contains
     type(tree_pruning_path)::path
     class(decision_tree_regressor),allocatable::copied
     allocate(copied,source=self);copied%ccp_alpha=0
-    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+    if(present(random_state))then
+      local_stream=random_state
+      call copied%fit(x,y,sample_weight,random_state=local_stream)
+    else
+      call copied%fit(x,y,sample_weight)
+    end if
+    path=fitted_pruning_path(copied)
   end function
-  function regressor_pruning_csc_single(self,x,y,sample_weight)result(path)
+  function regressor_pruning_csc_single(self,x,y,sample_weight,random_state)result(path)
+    type(legacy_random_state),optional,intent(in)::random_state
+    type(legacy_random_state)::local_stream
     class(decision_tree_regressor),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -2646,9 +2748,17 @@ contains
     type(tree_pruning_path)::path
     class(decision_tree_regressor),allocatable::copied
     allocate(copied,source=self);copied%ccp_alpha=0
-    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+    if(present(random_state))then
+      local_stream=random_state
+      call copied%fit(x,y,sample_weight,random_state=local_stream)
+    else
+      call copied%fit(x,y,sample_weight)
+    end if
+    path=fitted_pruning_path(copied)
   end function
-  function regressor_pruning_csc_multi(self,x,y,sample_weight)result(path)
+  function regressor_pruning_csc_multi(self,x,y,sample_weight,random_state)result(path)
+    type(legacy_random_state),optional,intent(in)::random_state
+    type(legacy_random_state)::local_stream
     class(decision_tree_regressor),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -2656,7 +2766,13 @@ contains
     type(tree_pruning_path)::path
     class(decision_tree_regressor),allocatable::copied
     allocate(copied,source=self);copied%ccp_alpha=0
-    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+    if(present(random_state))then
+      local_stream=random_state
+      call copied%fit(x,y,sample_weight,random_state=local_stream)
+    else
+      call copied%fit(x,y,sample_weight)
+    end if
+    path=fitted_pruning_path(copied)
   end function
 
 

@@ -29671,3 +29671,65 @@ staged executable hashes. Removed the Temp compiler workspace (461 files /
 43,911 bytes of loose files. About 294 MB of generated artifacts were removed;
 compact reports remain. The work log was appended only and existing API/coverage
 bytes were preserved.
+
+
+### 2026-12-16 - Public tree fit and pruning streams
+
+Extended DecisionTreeClassifier/Regressor and ExtraTreeClassifier/Regressor
+public fit methods with optional final legacy_random_state arguments on dense,
+CSR and CSC vector/matrix forms, including one-column matrices. Sixteen physical
+fit wrappers expose 24 logical forms. All 12 physical pruning wrappers (24
+logical forms) accept read-only stream arguments and refit with a local copy,
+matching sklearn clone(self).set_params(ccp_alpha=0). No caller references are
+retained. Integer paths and all six regressor fit_with_rng hooks remain.
+
+The common RNG-aware kernel also supports nonfinite internal boosting targets.
+Public scalar regression wrappers now explicitly validate finite targets when
+using streams, preserving the public sklearn contract without changing those
+controller hooks. Matrix/sparse wrappers already validate their target matrices.
+All 108 paired NaN/+Inf/-Inf regression-target cases reject without SIGFPE or
+Fortran runtime errors, across two regressor types, three target forms, three
+storage formats and integer/borrowed streams. Universal failed-call state/order
+parity is not claimed.
+
+An initial diagnostic-driver packing error for multioutput classification was
+corrected: complete joint node probabilities use values, while probability
+stores only the first output. The next complete comparison found 72 workflows
+differing only in pruned-leaf missing-direction metadata. sklearn _tree.pyx
+allocates zeroed nodes and _add_node does not assign that field on leaves.
+Added a leaf-only reset in prune_fitted_tree.copy_branch; internal-node flags
+are retained. The original failing report is preserved as regression evidence.
+The native smoke test now asserts the pruned-leaf invariant for all four types.
+No splitting or numerical kernel change was needed.
+
+Final fresh checked fpm consumer: fourteen native suites passed. Actual sklearn
+1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 oracle passes 228 workflows, 912 fits, 912
+pruning queries and 25,896 groups, plus 108 target rejection checks. All 16,416
+sampled RNG scalars and every compared field except impurity are exact; maximum
+impurity error is 9.860761315262648e-32. Coverage includes vector/one-column/joint
+targets, unequal class widths, balanced class weights, cached normals, uint32-max
+parent seeds, interleaved streams, best/random splitters, best-first budgets,
+CCP pruning, dense missing features and monotonic log-loss/Poisson trees where
+sklearn accepts them. Pruning preserves fitted predictions and metadata.
+Source-only preflight also verified all 228 workflows and stream-copy behavior.
+
+Retained joint-tree reference passes 736 configurations. Retained pruning
+reference passes 2,682 fixtures / 53,640 groups / 24 diagnostics, with 312
+nonfinite Source observations recorded by the existing oracle. The audit hashes
+29 reviewed bodies and verifies all other module text against 890ae1ff. The
+pruning-copy audit permits exactly the documented missing-direction reset;
+the entire splitting kernel and legacy RNG hooks remain byte-normalized equal.
+Added BSD attribution and API/coverage records; this log was appended only.
+Global None, generic composition/search streams, existing typed/native
+restrictions and universal failed-call validation/state parity remain gaps.
+No estimator name was added and the full translation remains incomplete.
+
+Evidence: validation/results/tree_streams/report.json, streams.json, joint.json,
+pruning.json and missing_metadata_before.json. Native/helper/compiler/Source/data
+hashes and owned cleanup are recorded. Final cleanup removed a Temp workspace
+(485 files / 103,325,636 logical bytes), 17 staged executables (152,329,238 bytes)
+and 2,865,880 bytes of loose inputs/outputs. Earlier passes removed their own
+workspaces (103,317,995 and 103,322,142 bytes) and 34 executables (152,318,998
+and 152,321,558 bytes). All targets were canonically checked for ownership and
+reparse points; executable hashes were verified. Total removed generated
+logical bytes: 769,801,447, about 770 MB. Compact reports remain.

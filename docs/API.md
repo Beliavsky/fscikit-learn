@@ -27734,3 +27734,52 @@ unchanged. Reproduce validation with
 `C:/Programs/Python313/python.exe validation/check_adaboost_streams.py`.
 The workflow retains compact reports and removes owned compilation artifacts,
 checked executables and loose comparison files.
+
+
+### CART and ExtraTree fit/pruning streams
+
+`decision_tree_classifier`, `extra_tree_classifier`, `decision_tree_regressor`
+and `extra_tree_regressor` accept an optional final `random_state` argument of
+type `legacy_random_state` on `fit` and `cost_complexity_pruning_path`, after
+`sample_weight`. Both methods support dense/CSR/CSC inputs and vector/matrix
+targets, including one-column matrices: 24 public forms per method.
+
+```fortran
+use sklearn, only: decision_tree_regressor, tree_pruning_path
+use sklearn_legacy_rng, only: legacy_random_state
+type(decision_tree_regressor) :: tree
+type(tree_pruning_path) :: path
+type(legacy_random_state) :: rng
+call rng%seed(42)
+call tree%fit(X, targets, sample_weight=weights, random_state=rng)
+path = tree%cost_complexity_pruning_path(X, targets, random_state=rng)
+```
+
+These per-call arguments adapt sklearn 1.6.1 constructor RandomState objects.
+Fit borrows and advances the caller's stream by the splitter-initialization seed
+draw. Splitting uses the existing internal generator. The parent integer seed
+is overridden for that call and no reference to the supplied object is retained.
+Successive fits continue the supplied state; omitting it keeps integer seeding.
+
+Pruning-path queries accept the stream as input only and fit with a local copy,
+matching sklearn's estimator-cloning behavior. They preserve the caller stream,
+its Gaussian cache, and the original fitted tree. Supply the stream separately
+on each method call; the fitted object does not remember a borrowed stream.
+The pruning refit uses zero ccp_alpha, retaining the other constructor controls.
+
+Public regression fits validate finite targets even with supplied streams.
+The existing regressor fit_with_rng and internal boosting/forest entry points
+retain their prior contracts, including controller-specific input validation.
+Existing typed criteria, storage, missing-value and monotonic restrictions apply.
+Process-global None, generic composition/search propagation of borrowed streams
+and universal failed-call validation/state parity remain gaps.
+
+Reproduce checked native and actual-sklearn validation with
+`C:/Programs/Python313/python.exe validation/build_tree_streams.py` followed by
+`C:/Programs/Python313/python.exe validation/check_tree_streams.py`.
+Owned compiler workspaces, staged executables and loose comparison files are
+removed after validation; compact evidence reports remain.
+
+Positive-ccp pruning reconstruction clears the missing-direction flag on leaves,
+matching sklearn's newly allocated leaf metadata. Internal routing flags and
+prediction values are retained.

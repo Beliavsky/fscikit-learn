@@ -6245,3 +6245,10 @@ terms. Dense/CSR/CSC adapters are MIT contributions; NumPy RNG notices remain.
 AdaBoostClassifier/AdaBoostRegressor borrowed fit streams follow sklearn 1.6.1
 ensemble/_weight_boosting.py and _base.py under the retained sklearn BSD terms.
 Per-call dense/CSR/CSC adapters are MIT contributions; NumPy RNG notices remain.
+
+DecisionTree/ExtraTree borrowed fit streams and cloned pruning streams follow
+sklearn 1.6.1 tree/_classes.py, tree/_splitter.pyx and base.py under the retained
+sklearn BSD terms. Native typed dense/CSR/CSC adapters are MIT contributions;
+NumPy RNG notices remain.
+Pruned-leaf missing-direction metadata follows tree/_tree.pyx _add_node and
+_build_pruned_tree; the same retained sklearn BSD terms apply.
