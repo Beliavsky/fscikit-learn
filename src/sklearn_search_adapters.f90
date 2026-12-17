@@ -1,6 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
-  use sklearn_isolation_bridge,only:isolation_leaf,outlier_supported,fit_isolation_storage,isolation_response,reset_isolation,set_isolation_parameter
+  use sklearn_outlier_bridge,only:outlier_leaf,outlier_supported,fit_outlier_storage,outlier_response,reset_outlier,set_outlier_parameter
   use sklearn_embedding_composition,only:reset_embedding,set_embedding_parameter
   use sklearn_tree_embedding,only:random_trees_embedding
   use sklearn_frozen,only:frozen_estimator
@@ -157,7 +157,7 @@ contains
     integer :: i
     logical::handled
     call reset_imputer_fit(model,handled);if(handled)return
-    call reset_isolation(model,handled);if(handled)return
+    call reset_outlier(model,handled);if(handled)return
     call reset_embedding(model,handled);if(handled)return
     call reset_kernel_feature(model,handled);if(handled)return
     call reset_manifold_fit(model,handled);if(handled)return
@@ -393,7 +393,7 @@ contains
       end select
     end if
     call set_imputer_parameter(model,name,value,done);if(done)return
-    call set_isolation_parameter(model,name,value,done);if(done)return
+    call set_outlier_parameter(model,name,value,done);if(done)return
     call set_embedding_parameter(model,name,value,done);if(done)return
     call set_kernel_feature_parameter(model,name,value,done);if(done)return
     call set_kmeans_parameter(model,name,value,done);if(done)return
@@ -1701,10 +1701,10 @@ contains
     if(kmeans_supported(model))then
       call fit_kmeans_model(model,x,sample_weight);return
     end if
-    if(isolation_leaf(model))then
+    if(outlier_leaf(model))then
       block
         type(composition_matrix)::input
-        input%dense=x;call fit_isolation_storage(model,input,sample_weight)
+        input%dense=x;call fit_outlier_storage(model,input,sample_weight)
       end block
       return
     end if
@@ -1826,10 +1826,10 @@ contains
     class(*), intent(in) :: model
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
-    if(isolation_leaf(model))then
+    if(outlier_leaf(model))then
       block
         type(composition_matrix)::input
-        input%dense=x;y=isolation_response(model,input,'predict')
+        input%dense=x;y=outlier_response(model,input,'predict')
       end block
       return
     end if
@@ -1858,10 +1858,10 @@ contains
     class(*), intent(in) :: model
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
-    if(isolation_leaf(model))then
+    if(outlier_leaf(model))then
       block
         type(composition_matrix)::input
-        input%dense=x;y=int(isolation_response(model,input,'predict'))
+        input%dense=x;y=int(outlier_response(model,input,'predict'))
       end block
       return
     end if
@@ -1905,10 +1905,10 @@ contains
     class(*), intent(in) :: model
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:,:)
-    if(isolation_leaf(model))then
+    if(outlier_leaf(model))then
       block
         type(composition_matrix)::input
-        input%dense=x;y=reshape(isolation_response(model,input,'decision_function'),[size(x,1),1])
+        input%dense=x;y=reshape(outlier_response(model,input,'decision_function'),[size(x,1),1])
       end block
       return
     end if
@@ -1937,7 +1937,7 @@ contains
   end function
   recursive logical function has_decision(model) result(available)
     class(*), intent(in) :: model
-    if(isolation_leaf(model))then
+    if(outlier_leaf(model))then
       available=.true.;return
     end if
     select type(model)
@@ -1992,7 +1992,7 @@ contains
     integer::positive
     character(8)::method,average
     type(composition_matrix)::input
-    call require(scoring/='auto'.or..not.outlier_supported(model),'IsolationForest has no default score')
+    call require(scoring/='auto'.or..not.outlier_supported(model),'outlier estimator has no default score')
     value=0
     if(scoring=='auto'.and.kmeans_supported(model))then
       value=score_kmeans_model(model,x,sample_weight);return

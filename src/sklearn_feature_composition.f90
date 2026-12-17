@@ -1,7 +1,7 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
-  use sklearn_isolation_bridge,only:isolation_leaf,isolation_response,reset_isolation
+  use sklearn_outlier_bridge,only:outlier_leaf,outlier_response,reset_outlier
   use sklearn_embedding_composition,only:embedding_supported,embedding_fit_map,embedding_map,embedding_names,reset_embedding
   use sklearn_cluster,only:feature_agglomeration
   use sklearn_density,only:kernel_density
@@ -156,7 +156,7 @@ contains
   recursive logical function score_samples_supported(model)result(ok)
     class(*),intent(in)::model
     ok=.false.
-    if(isolation_leaf(model))then
+    if(outlier_leaf(model))then
       ok=.true.;return
     end if
     select type(model)
@@ -208,8 +208,8 @@ contains
     type(composition_matrix),intent(in)::x
     real(dp),allocatable::values(:)
     call require(score_samples_supported(model),'estimator has no score_samples')
-    if(isolation_leaf(model))then
-      values=isolation_response(model,x,'score_samples');return
+    if(outlier_leaf(model))then
+      values=outlier_response(model,x,'score_samples');return
     end if
     select type(model)
     type is(kernel_density)
@@ -234,7 +234,7 @@ contains
     call reset_radius_fit(model,handled);if(handled)return
     call reset_knn_fit(model,handled);if(handled)return
     call reset_imputer_fit(model,handled);if(handled)return
-    call reset_isolation(model,handled);if(handled)return
+    call reset_outlier(model,handled);if(handled)return
     call reset_embedding(model,handled);if(handled)return
     call reset_kernel_feature(model,handled);if(handled)return
     call reset_kmeans_fit(model,handled);if(handled)return

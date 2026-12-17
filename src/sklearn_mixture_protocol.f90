@@ -1,6 +1,6 @@
 ! Internal component-response capabilities, distinct from classifier tags (MIT).
 module sklearn_mixture_protocol
- use sklearn_isolation_bridge,only:outlier_supported
+ use sklearn_outlier_bridge,only:outlier_supported
  use sklearn_cluster,only:mean_shift,affinity_propagation
  use sklearn_kmeans_search,only:kmeans_supported
  use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture

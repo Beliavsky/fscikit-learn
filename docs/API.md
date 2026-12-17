@@ -28004,3 +28004,42 @@ its dense/CSR interfaces. Frozen outlier delegation, generic borrowed streams,
 global random_state=None, n_jobs/verbose controls, full dataframe/feature-name
 behavior and universal failed-call state/validation parity remain gaps.
 Existing direct IsolationForest numerical/storage qualifications are retained.
+
+
+### SGDOneClassSVM pipeline and model-selection adapters (2026-12-17)
+
+`sgd_one_class_svm` can be the final model in a dense or CSR `pipeline`,
+including nested pipelines. `fit`, `fit_predict`, ignored valid targets,
+and final-model sample weights use its existing native dense/CSR methods.
+`predict` returns real-valued -1/+1 labels in the common pipeline interface;
+`predict_class` returns integer labels. `decision_function` returns one column,
+and `score_samples` delegates to the final estimator after preprocessing.
+Mutable pipeline responses use the same fitted outlier model.
+
+The recursive outlier marker is separate from classifier metadata. These
+pipelines expose predict/decision_function/score_samples/fit_predict; they
+have no default score, predict_proba, or transform. Search needs an explicit
+scorer. Callback scoring, accuracy with -1/+1 targets, ROC AUC and average
+precision are supported; the latter two use decision_function directly,
+including the shared cached cross-validation scorer path.
+
+Typed parameter setting supports the sklearn constructor controls `nu`,
+`fit_intercept`, `max_iter`, `tol`, `shuffle`, `random_state`, `learning_rate`,
+`eta0`, `power_t`, `warm_start`, and `average`. `param()` represents None for
+`tol` (native -1 sentinel); average accepts a logical or an integer threshold.
+Random state remains an integer seed. Root and nested parameter names work.
+The existing native `n_iter_no_change` field is an extension beyond sklearn's
+SGDOneClassSVM constructor; no new search setter is supplied for that field.
+
+Cloning discards coefficients, offsets, iteration counters, private standard
+and average buffers, and coefficient-publication state, while retaining
+constructor controls. Warm-starting an actual fitted model still uses its
+published coefficients. The generalized internal `sklearn_outlier_bridge`
+serves IsolationForest and SGDOneClassSVM; the earlier
+`sklearn_isolation_bridge` module remains as compatibility exports.
+
+This addition does not supply verbose output, global None/borrowed random
+streams in search, arbitrary estimator fit-parameter routing (such as
+coef_init/offset_init), metadata routing, dataframe semantics, or recoverable
+fit exceptions. Direct native SGDOneClassSVM initializer/partial_fit methods
+remain available through their existing interfaces.

@@ -6284,3 +6284,9 @@ retained BSD terms. Owned sparse adapters are MIT contributions.
 IsolationForest pipeline/search, outlier response and constructor clone contracts
 follow sklearn 1.6.1 ensemble/_iforest.py, pipeline.py, base.py, metrics/_scorer.py
 and model_selection/_search.py under retained BSD terms. Typed adapters are MIT.
+
+SGDOneClassSVM pipeline/search adapters follow the scikit-learn 1.6.1
+`linear_model/_stochastic_gradient.py`, `base.py`, `pipeline.py`,
+`model_selection/_search.py`, and `metrics/_scorer.py` contracts.
+The upstream BSD-3-Clause notice is retained in `LICENSES/scikit-learn-COPYING`;
+typed Fortran composition, reset, and parameter adapters are MIT contributions.

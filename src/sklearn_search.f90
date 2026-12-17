@@ -3,7 +3,7 @@
 ! Native typed interfaces are original MIT contributions.
 module sklearn_search
   use sklearn_metrics,only:roc_auc_score,average_precision_score
-  use sklearn_isolation_bridge,only:outlier_supported
+  use sklearn_outlier_bridge,only:outlier_supported
   use sklearn_compose,only:transformed_target_regressor
   use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_iterative_impute,only:iterative_imputer

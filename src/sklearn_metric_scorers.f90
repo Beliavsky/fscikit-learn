@@ -1,7 +1,7 @@
 ! make_scorer / _get_response_values: sklearn 1.6.1 (BSD-3-Clause).
 ! Typed callbacks and owned parameter storage are original MIT integration.
 module sklearn_metric_scorers
- use sklearn_isolation_bridge,only:outlier_supported
+ use sklearn_outlier_bridge,only:outlier_supported
  use sklearn_transformer_protocol,only:dense_transformer
  use sklearn_common,only:dp,require,label_index
  use sklearn_parameter_space,only:parameter_set,parameter_value
