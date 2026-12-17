@@ -29623,3 +29623,51 @@ hashes. Removed the compiler workspace (460 files / 104,252,679 logical bytes),
 12 staged executables (337,215,683 bytes), and 116,547 bytes of loose inputs and
 outputs, including the nested solver-profile files. About 442 MB of generated
 artifacts were removed; compact reports remain.
+
+
+### 2026-12-16 - AdaBoost borrowed fit streams
+
+Added optional final random_state arguments to all six dense/CSR/CSC fit
+wrappers for AdaBoostClassifier and AdaBoostRegressor, with TARGET INOUT legacy
+states forwarded to two private cores. A local target RNG preserves integer
+calls; supplied states override the parent integer seed for that call and are
+never retained. SAMME consumes one parent seed per attempted learner. R2 keeps
+seed/weighted-bootstrap draws interleaved before the stopping test. Repeated
+cold fits advance the supplied stream; Gaussian caches are preserved. Native
+constructor -1 sentinels in the driver verify actual borrowed-state override.
+Existing CART base restrictions and numerical qualifications remain.
+
+Fresh checked fpm consumer with gfortran 15.2, full runtime checks and IEEE
+invalid/zero/overflow traps passed ten native suites. The new native test checks
+all six fit forms, two successive fits, first-perfect-learner stopping and exact
+raw/uniform/Gaussian continuation. Actual Python313 sklearn 1.6.1, NumPy 2.2.6
+and SciPy 1.15.3 reference comparisons passed 288 workflows / 1,152 accepted
+fits / 43,962 groups. All 20,736 sampled RNG values, fitted seeds, tree structure,
+thresholds/values/masses, ensemble weights/errors, predictions/staged predictions,
+probabilities/log-probabilities and decisions are exact. Largest impurity or
+importance error is 2.220446049250313e-16. Classifier forms each have 96 calls;
+regressor forms each have 288. Source records show 655 fits retaining fewer
+learners than requested. Data cover best/random splitters, weights including
+zero weights, three R2 losses, perfect/constant/ordinary targets, interleaved
+streams, integer calls, cached normals and uint32-max seed objects. The corpus
+has zero paired rejections; universal rejected-call RNG-state parity is not
+claimed. A Source-only preflight also completed all reference fixtures.
+
+Retained classifier reference passes all 1,460 fixtures / 62,417 groups and
+13 diagnostics. The report preserves two existing overflow-normalization
+corrections, 1,152 single-class staged Source exception observations and 20
+nonfinite reference observations. Retained R2 reference passes 36 fixtures /
+1,649 groups. Eight fitting bodies are hashed against 446d5266; both numerical
+training loops and the complete non-fitting module text are unchanged. Added
+BSD source attribution, API usage and coverage records. Arbitrary bases,
+process-global None, generic composition/search stream propagation and universal
+failed-fit validation/state parity remain gaps. No new estimator name was added.
+
+Evidence: validation/results/adaboost_streams/report.json, streams.json,
+classifier.json and regressor.json, with input, binary, compiler, helper, Source
+and data hashes. Owned cleanup checked canonical paths, reparse status and
+staged executable hashes. Removed the Temp compiler workspace (461 files /
+102,887,204 logical bytes), 13 staged executables (191,363,822 bytes), and
+43,911 bytes of loose files. About 294 MB of generated artifacts were removed;
+compact reports remain. The work log was appended only and existing API/coverage
+bytes were preserved.

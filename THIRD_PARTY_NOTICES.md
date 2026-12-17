@@ -6241,3 +6241,7 @@ validation-only ERROR STOP snapshot hook is original MIT test infrastructure.
 BaggingClassifier/BaggingRegressor borrowed fit streams and batch seed ordering
 follow sklearn 1.6.1 ensemble/_bagging.py and _base.py under retained sklearn BSD
 terms. Dense/CSR/CSC adapters are MIT contributions; NumPy RNG notices remain.
+
+AdaBoostClassifier/AdaBoostRegressor borrowed fit streams follow sklearn 1.6.1
+ensemble/_weight_boosting.py and _base.py under the retained sklearn BSD terms.
+Per-call dense/CSR/CSC adapters are MIT contributions; NumPy RNG notices remain.

@@ -27696,3 +27696,41 @@ For the retained validation driver, an optional third command-line argument
 selects the logistic solver (default `newton-cg`).
 `validation/compare_bagging.py --logistic-solver` selects the same solver for
 both implementations. The package LogisticRegression default remains `lbfgs`.
+
+
+### AdaBoost borrowed fit streams
+
+`adaboost_classifier%fit` and `adaboost_regressor%fit` accept an optional final
+`random_state` argument of type `legacy_random_state`, after `sample_weight`, on
+all six dense/CSR/CSC input forms.
+
+```fortran
+use sklearn, only: adaboost_classifier, adaboost_regressor
+use sklearn_legacy_rng, only: legacy_random_state
+type(adaboost_classifier) :: classifier
+type(adaboost_regressor) :: regressor
+type(legacy_random_state) :: rng
+call rng%seed(42)
+call classifier%fit(X, labels, sample_weight=weights, random_state=rng)
+call regressor%fit(X, targets, random_state=rng)
+```
+
+The per-call Fortran argument adapts sklearn 1.6.1 constructor RandomState
+objects. It overrides the integer parent seed for that call, advances in place,
+and is never retained. Omitting it keeps the existing integer interface.
+Successive fits restart the ensemble and continue the supplied stream; AdaBoost
+has no warm-start option. SAMME draws a component seed for each attempted
+learner. AdaBoost.R2 interleaves each component seed with weighted bootstrap
+uniform draws before testing stopping conditions. Early stopping preserves the
+draws already consumed by an attempted or subsequently discarded learner.
+Integer/uniform generation preserves an existing cached Gaussian value.
+
+Existing CART base controls and storage restrictions apply. Arbitrary estimator
+bases, process-global None, generic composition/search propagation of borrowed
+streams and universal failed-fit state/validation-order parity remain gaps.
+Existing qualified native normalization and single-class staged behavior are
+unchanged. Reproduce validation with
+`C:/Programs/Python313/python.exe validation/build_adaboost_streams.py` then
+`C:/Programs/Python313/python.exe validation/check_adaboost_streams.py`.
+The workflow retains compact reports and removes owned compilation artifacts,
+checked executables and loose comparison files.

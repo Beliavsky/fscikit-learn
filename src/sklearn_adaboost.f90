@@ -151,21 +151,24 @@ contains
       answer=exp(value)
     end if
   end function
-  subroutine ada_fit(self,x,y,sample_weight)
+  subroutine ada_fit(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(adaboost_classifier),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call ada_fit_core(self,x,y,sample_weight)
+    call ada_fit_core(self,x,y,sample_weight,random_state=random_state)
   end subroutine
-  subroutine ada_fit_core(self,x,y,sample_weight,sparse_design,sparse_query)
+  subroutine ada_fit_core(self,x,y,sample_weight,sparse_design,sparse_query,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(adaboost_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: sample_weight(:)
     type(csc_matrix),optional,intent(in)::sparse_design
     type(csr_matrix),optional,intent(in)::sparse_query
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),target::local_rng
+    type(legacy_random_state),pointer::rng
     real(dp), allocatable :: data(:,:),w(:)
     integer, allocatable :: prediction(:)
     logical, allocatable :: positive(:),incorrect(:)
@@ -174,7 +177,7 @@ contains
     if(.not.present(sparse_design))call check_xy(x,size(y))
     n=size(y);p=size(x,2)
     call require(self%n_estimators>0,'AdaBoost n_estimators must be positive')
-    call require(self%random_state>=0,'AdaBoost random_state must be nonnegative')
+    if(.not.present(random_state))call require(self%random_state>=0,'AdaBoost random_state must be nonnegative')
     call require(ieee_is_finite(self%learning_rate),'nonfinite AdaBoost learning rate')
     call require(self%learning_rate>0,'AdaBoost learning rate must be positive')
     call require(self%max_depth>=1.and.(self%min_samples_split>=2.or.self%split_control_%fractional(self%min_samples_split)).and. &
@@ -228,7 +231,11 @@ contains
     self%estimator_weights_=spread(0._dp,1,self%n_estimators)
     self%estimator_errors_=spread(1._dp,1,self%n_estimators);self%feature_importances_=spread(0._dp,1,p)
     self%n_estimators_=0;self%n_features_in_=p;self%n_classes_=k
-    call rng%seed(self%random_state)
+    if(present(random_state))then
+      rng=>random_state
+    else
+      call local_rng%seed(self%random_state);rng=>local_rng
+    end if
     do t=1,self%n_estimators
       where(positive) w=max(w,epsilon(1._dp))
       where(.not.positive) w=0
@@ -518,7 +525,8 @@ contains
       values(t)=accuracy(y,predictions(:,t),sample_weight)
     end do
   end function
-  subroutine ada_fit_csr(self,x,y,sample_weight)
+  subroutine ada_fit_csr(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(adaboost_classifier),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -534,9 +542,10 @@ contains
     query=prepare_tree_queries(raw)
     call require(all(ieee_is_finite(query%data)),'AdaBoost sparse features must be finite after float32 conversion')
     allocate(dummy(0,x%n_cols))
-    call ada_fit_core(self,dummy,y,sample_weight,design,query)
+    call ada_fit_core(self,dummy,y,sample_weight,design,query,random_state=random_state)
   end subroutine
-  subroutine ada_fit_csc(self,x,y,sample_weight)
+  subroutine ada_fit_csc(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(adaboost_classifier),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -552,7 +561,7 @@ contains
     query=prepare_tree_queries(raw)
     call require(all(ieee_is_finite(query%data)),'AdaBoost sparse features must be finite after float32 conversion')
     allocate(dummy(0,x%n_cols))
-    call ada_fit_core(self,dummy,y,sample_weight,design,query)
+    call ada_fit_core(self,dummy,y,sample_weight,design,query,random_state=random_state)
   end subroutine
   subroutine accumulate_votes_csr(self,x,t,full,first)
     class(adaboost_classifier), intent(in) :: self

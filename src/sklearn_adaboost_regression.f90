@@ -107,27 +107,31 @@ contains
     call require(maxval(abs(x))<=real(huge(0._real32),dp),'AdaBoost features exceed float32 range')
     z=real(real(x,real32),dp)
   end function
-  subroutine fit(self,x,y,sample_weight)
+  subroutine fit(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(adaboost_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call fit_core(self,x,y,sample_weight)
+    call fit_core(self,x,y,sample_weight,random_state=random_state)
   end subroutine
-  subroutine fit_core(self,x,y,sample_weight,sparse_design,sparse_query)
+  subroutine fit_core(self,x,y,sample_weight,sparse_design,sparse_query,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(adaboost_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: sample_weight(:)
     type(csc_matrix),optional,intent(in)::sparse_design
     type(csr_matrix),optional,intent(in)::sparse_query
     type(csr_matrix)::bootstrap
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),target::local_rng
+    type(legacy_random_state),pointer::rng
     real(dp) :: z(size(x,1),size(x,2)),w(size(y)),cdf(size(y)),err(size(y)),terms(size(y)),v,e,beta,total,u
     logical :: positive(size(y))
     integer :: i,j,k,n,seed,ids(size(y)),min_leaf,min_split,nf
     if(.not.present(sparse_design))call check_xy(x,size(y))
      call check_x(reshape(y,[size(y),1]))
-    call require(self%n_estimators>=1.and.self%random_state>=0,'invalid AdaBoost estimator count or seed')
+    call require(self%n_estimators>=1,'invalid AdaBoost estimator count or seed')
+    if(.not.present(random_state))call require(self%random_state>=0,'invalid AdaBoost estimator count or seed')
     call require(ieee_is_finite(self%learning_rate),'invalid AdaBoost learning rate')
     call require(self%learning_rate>0,'invalid AdaBoost learning rate')
     call require(self%loss=='linear'.or.self%loss=='square'.or.self%loss=='exponential','invalid AdaBoost loss')
@@ -170,7 +174,11 @@ contains
     self%estimator_%random_state=self%tree_random_state;self%estimator_%min_impurity_decrease=self%min_impurity_decrease
     self%estimator_%max_leaf_nodes=self%max_leaf_nodes;self%estimator_%ccp_alpha=self%ccp_alpha
     self%estimator_%min_weight_fraction_leaf=self%min_weight_fraction_leaf
-    call rng%seed(self%random_state)
+    if(present(random_state))then
+      rng=>random_state
+    else
+      call local_rng%seed(self%random_state);rng=>local_rng
+    end if
     do k=1,self%n_estimators
       where(positive) w=max(w,epsilon(1._dp))
       seed=rng%integer_index(2147483647)-1
@@ -291,7 +299,8 @@ contains
       v(k)=r2_score(y,stages(:,k),sample_weight=sample_weight)
     end do
   end function
-  subroutine fit_csr(self,x,y,sample_weight)
+  subroutine fit_csr(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(adaboost_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -307,9 +316,10 @@ contains
     query=prepare_tree_queries(raw)
     call require(all(ieee_is_finite(query%data)),'AdaBoost sparse features must be finite after float32 conversion')
     allocate(dummy(0,x%n_cols))
-    call fit_core(self,dummy,y,sample_weight,design,raw)
+    call fit_core(self,dummy,y,sample_weight,design,raw,random_state=random_state)
   end subroutine
-  subroutine fit_csc(self,x,y,sample_weight)
+  subroutine fit_csc(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(adaboost_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -325,7 +335,7 @@ contains
     query=prepare_tree_queries(raw)
     call require(all(ieee_is_finite(query%data)),'AdaBoost sparse features must be finite after float32 conversion')
     allocate(dummy(0,x%n_cols))
-    call fit_core(self,dummy,y,sample_weight,design,raw)
+    call fit_core(self,dummy,y,sample_weight,design,raw,random_state=random_state)
   end subroutine
   function predict_csr(self,x) result(out)
     class(adaboost_regressor), intent(in) :: self
