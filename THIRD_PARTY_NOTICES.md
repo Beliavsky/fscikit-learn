@@ -6233,3 +6233,7 @@ Public RandomForest/ExtraTrees borrowed fit streams and pre-generated seed
 batches follow sklearn 1.6.1 ensemble/_forest.py and _base.py under the retained
 sklearn BSD notice. Native dense/CSR/CSC stream forwarding is an MIT contribution;
 existing NumPy RNG and tree numerical notices remain applicable.
+
+Classifier forest post-fit OOB target validation and published-cache timing
+follow sklearn 1.6.1 ensemble/_forest.py under its retained BSD notice. The
+validation-only ERROR STOP snapshot hook is original MIT test infrastructure.

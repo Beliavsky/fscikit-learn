@@ -371,7 +371,7 @@ contains
     real(dp) :: w(size(y,1)),tree_weights(size(y,1)),normalizer
     real(dp), allocatable :: factors(:)
     integer :: i,j,k,c,n,p,q,features,seed,ns,nontrivial,at,counts(size(y,1)),encoded(size(y,1),size(y,2))
-    integer, allocatable :: indices(:),forest_seeds(:),unsampled(:),oob_labels(:,:)
+    integer, allocatable :: indices(:),forest_seeds(:),unsampled(:),oob_labels(:,:),new_oob_counts(:)
     type(tree_probability),allocatable::oob(:),prob(:)
     real(dp),allocatable::query(:,:)
     if(.not.present(sparse_design))call check_forest_training(x,size(y,1),self%criterion)
@@ -409,16 +409,6 @@ contains
       do j=1,size(y,1);encoded(j,k)=label_index(self%classes_multi_(k)%values,y(j,k))-1;end do
     end do
     self%classes_=self%classes_multi_(1)%values;self%n_classes_=self%n_classes_multi_(1)
-    if(recompute_oob)then
-      self%oob_score_=0
-    if(allocated(self%oob_decision_function_))deallocate(self%oob_decision_function_)
-    if(allocated(self%oob_decision_function_multi_))deallocate(self%oob_decision_function_multi_)
-    if(allocated(self%oob_counts_))deallocate(self%oob_counts_)
-    end if
-    if(recompute_oob.and.q>1)then
-      call require(all(self%n_classes_multi_<=2),'multiclass-multioutput forest OOB scoring is unsupported')
-      call require(all(self%n_classes_multi_==self%n_classes_),'forest OOB class widths must agree')
-    end if
     w=1
     if(present(sample_weight)) then
       call require(size(sample_weight)==size(y,1),'forest sample weight length mismatch')
@@ -441,10 +431,6 @@ contains
     self%n_samples_fit_=n;self%n_samples_bootstrap_=ns
     if(present(sparse_design).and.recompute_oob)then
       oob_design=csr_from_csc(sparse_design)
-    end if
-    if(recompute_oob)then
-      allocate(oob(q),self%oob_counts_(n));self%oob_counts_=0
-      do k=1,q;allocate(oob(k)%values(n,self%n_classes_multi_(k)));oob(k)%values=0;end do
     end if
     allocate(indices(ns))
     if(present(random_stream))then
@@ -512,33 +498,6 @@ contains
         call fit_forest_tree(self%estimators_(i),x,encoded,tree_weights)
       end if
       end if
-      if(recompute_oob)then
-        if(i<=old)then
-          call draws%seed(self%estimators_(i)%random_state);counts=0
-          do j=1,ns
-            at=draws%integer_index(n);counts(at)=counts(at)+1
-          end do
-        end if
-        unsampled=pack([(j,j=1,n)],counts==0)
-        if(size(unsampled)>0)then
-          if(present(sparse_design))then
-            sparse_query=sparse_rows(oob_design,unsampled)
-            prob=self%estimators_(i)%predict_proba_multi(sparse_query,check_input=.false.)
-          else
-          query=x(unsampled,:);prob=self%estimators_(i)%predict_proba_multi(query,check_input=.false.)
-          end if
-          do j=1,size(unsampled)
-            at=unsampled(j);self%oob_counts_(at)=self%oob_counts_(at)+1
-            do k=1,q
-              call require(size(prob(k)%values,2)==1.or.size(prob(k)%values,2)==self%n_classes_multi_(k), &
-                'warm-start forest class probabilities cannot broadcast')
-              do c=1,self%n_classes_multi_(k)
-                oob(k)%values(at,c)=ieee_difference(oob(k)%values(at,c),-prob(k)%values(j,min(c,size(prob(k)%values,2))))
-              end do
-            end do
-          end do
-        end if
-      end if
       if(self%estimators_(i)%node_count_>1) then
         nontrivial=nontrivial+1
         do j=1,p
@@ -557,15 +516,52 @@ contains
     end do
     end if
     if(recompute_oob)then
+      ! sklearn validates OOB target types after every new tree has fitted.
+      if(q>1)then
+        call require(all(self%n_classes_multi_<=2),'multiclass-multioutput forest OOB scoring is unsupported')
+      end if
+      allocate(oob(q),new_oob_counts(n));new_oob_counts=0
+      do k=1,q;allocate(oob(k)%values(n,self%n_classes_));oob(k)%values=0;end do
+      do i=1,self%n_estimators
+        if(q>1)call require(all(self%estimators_(i)%n_classes_==self%estimators_(i)%n_classes_(1)), &
+          'forest OOB class widths must agree')
+        call draws%seed(self%estimators_(i)%random_state);counts=0
+        do j=1,ns
+          at=draws%integer_index(n);counts(at)=counts(at)+1
+        end do
+        unsampled=pack([(j,j=1,n)],counts==0)
+        if(size(unsampled)>0)then
+          if(present(sparse_design))then
+            sparse_query=sparse_rows(oob_design,unsampled)
+            prob=self%estimators_(i)%predict_proba_multi(sparse_query,check_input=.false.)
+          else
+          query=x(unsampled,:);prob=self%estimators_(i)%predict_proba_multi(query,check_input=.false.)
+          end if
+          do j=1,size(unsampled)
+            at=unsampled(j);new_oob_counts(at)=new_oob_counts(at)+1
+            do k=1,q
+              call require(size(prob(k)%values,2)==1.or.size(prob(k)%values,2)==self%n_classes_, &
+                'warm-start forest class probabilities cannot broadcast')
+              do c=1,self%n_classes_
+                oob(k)%values(at,c)=ieee_difference(oob(k)%values(at,c),-prob(k)%values(j,min(c,size(prob(k)%values,2))))
+              end do
+            end do
+          end do
+        end if
+      end do
       allocate(oob_labels(n,q))
       do k=1,q
         do j=1,n
-          do c=1,self%n_classes_multi_(k)
-            oob(k)%values(j,c)=ieee_quotient(oob(k)%values(j,c),real(max(1,self%oob_counts_(j)),dp))
+          do c=1,self%n_classes_
+            oob(k)%values(j,c)=ieee_quotient(oob(k)%values(j,c),real(max(1,new_oob_counts(j)),dp))
           end do
           oob_labels(j,k)=ieee_argmax(oob(k)%values(j,:))-1
         end do
       end do
+      ! Preserve previously published OOB attributes when a recomputation fails.
+      if(allocated(self%oob_decision_function_))deallocate(self%oob_decision_function_)
+      if(allocated(self%oob_decision_function_multi_))deallocate(self%oob_decision_function_multi_)
+      self%oob_counts_=new_oob_counts
       if(q==1)then
         self%oob_decision_function_=oob(1)%values
         self%oob_score_=accuracy_score(encoded(:,1),oob_labels(:,1))

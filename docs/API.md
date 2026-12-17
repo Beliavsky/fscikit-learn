@@ -27628,6 +27628,22 @@ composition/search stream propagation, process-global None and parallel job
 interfaces remain gaps. Existing typed input, warm-start shape and estimator
 validation restrictions are retained. No stream reference survives a fit call.
 
-Classifier OOB target guards retain an earlier native validation order: some
-sklearn OOB target checks occur after tree fitting. Failed-fit RNG advancement
-for these guards remains a known gap beyond the validated successful fits.
+Classifier OOB target checks run after component fitting. Rejected OOB
+recomputations preserve previously published OOB predictions and scores.
+
+
+### Classifier forest OOB failure and warm-class behavior (2026-12-16)
+
+RandomForestClassifier and ExtraTreesClassifier complete component fitting
+before rejecting unsupported OOB target types or incompatible tree probability
+widths. A rejected OOB recomputation retains the previous OOB prediction/score
+cache. Cold and growing fits consume their seed batch; a no-growth warm fit
+consumes none, including a rejected OOB recomputation.
+
+OOB buffers follow sklearn 1.6.1's first-output class width and stored per-tree
+class tables. A no-growth fit may recompute from older rectangular tree tables
+after one current output collapses to a single class. A no-growth fit with an
+existing OOB score retains that cache, following sklearn's recomputation rule.
+These behaviors are validated for dense, CSR and CSC fitting. Other failed-fit
+and warm-shape behavior outside the recorded corpus is not covered by this
+specific validation.

@@ -29481,3 +29481,59 @@ it needs a focused ordering fix and rejected-fit RNG evidence. Warm-start
 shape restrictions, generic composition/search stream propagation, global None
 and parallel jobs also remain open. This addition extends existing estimators;
 full sklearn translation is not complete.
+
+
+### 2026-12-16 - Classifier forest post-fit OOB validation and cache preservation
+
+Closed the concrete OOB guard-ordering gap recorded in 86807960. Component tree
+fitting now finishes before OOB target validation/prediction. Recompute uses
+local OOB counts/predictions and publishes only after successful computation,
+preserving previous OOB output and score when rejected. Stored per-tree class
+widths and the first current output's OOB width follow sklearn 1.6.1
+ensemble/_forest.py, including its accepted no-growth recomputation after one
+current output collapses to one class. A cached no-growth fit skips
+recomputation. Only forest_classifier_fit_body changed; the rest of the module
+is equal after newline normalization against 86807960. MIT adapters retain
+sklearn BSD attribution.
+
+Validation/results/forest_oob_order/report.json passed. Eleven checked native
+suites. New actual Source corpus: 1,086 snapshots, comprising 1,080 fits with
+288 accepted and 792 paired rejections plus six intentional capture probes;
+24,198 groups and 19,548 sampled RNG scalars. All acceptance outcomes, tree
+counts/seeds/depths/leaves/output/class widths, cached OOB arrays/scores/counts
+and sampled RNG observations match exactly. Cases cover RF/ExtraTrees,
+dense/CSR/CSC, cold and growing fits, cached/uncached no-growth fits,
+unsupported multioutput targets, ragged tree widths, source-accepted class
+collapse, uint32-max seeds, cached Gaussians and two supplied streams.
+Accepted oracle: 192 workflows / 1,152 fits / 66,000 groups, all RNG values,
+predictions/probabilities/OOB fields/structural fields exact with prior tiny
+importance/impurity rounding. Retained warm oracles: 2,016 classification / 504
+sequences and 2,304 regression / 576 sequences, no failures. All 36 retained
+evidence hashes verified after terminal success.
+
+The original MIT validation-only C hook wraps gfortran numeric ERROR STOP,
+without changing production diagnostics. A standalone ABI probe verifies normal
+return, numeric exit status and quiet mode. An initial callback used guarded
+getters/RNG methods and triggered the checked require recursion diagnostic;
+initial_guards.json retains that failed evidence. The corrected callback reads
+raw fields and serializes private fixed-size RNG objects via TRANSFER. A
+separate checked executable reconstructs the same type and samples its public
+RNG methods. Recursion checks remain enabled. The 42-case intermediate smoke
+covers capture probes, cached failures, accepted class-collapse recomputation
+and incompatible-width rejection. Diagnostic Fortran drivers reside under
+validation, keeping C interception out of ordinary package app builds.
+
+Owned cleanup: final workspace 481 files / 103,586,420 logical bytes; final
+16 executables / 102,776,746 bytes; loose snapshot inputs/outputs / 32,684,085
+bytes. Initial workspace 475 files / 103,564,582 bytes and 15 executables /
+102,129,143 bytes removed. Intermediate workspace 481 files / 103,586,420 bytes
+and 16 executables / 102,776,746 bytes removed after byte-identical diagnostic
+source relocation. ABI probe artifacts 4 files / 1,678,813 bytes removed.
+Cleanup verifies canonical owned paths and no reparse points. Reports/logs
+remain; scratch files were not touched.
+
+Scope limits: this rejected-fit evidence concerns the recorded classifier OOB
+paths, not universal failed-fit state parity. Existing warm feature/output
+shape restrictions, global None, composition/search stream propagation and
+parallel job interfaces remain gaps. No estimator name was added; full sklearn
+translation is still incomplete.
