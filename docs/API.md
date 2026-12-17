@@ -27825,3 +27825,31 @@ is introduced. Reproduce validation with
 `C:/Programs/Python313/python.exe validation/check_unlimited_depth.py`.
 The workflow removes owned compilation artifacts, staged binaries and loose
 comparison files after validation, retaining compact evidence reports.
+
+
+### Typed None tree search controls (2026-12-17)
+
+Typed `param()` values now reset `max_leaf_nodes` to unlimited and
+`max_features` to all input features for DecisionTreeClassifier,
+ExtraTreeClassifier, DecisionTreeRegressor, ExtraTreeRegressor,
+RandomForestClassifier, ExtraTreesClassifier, RandomForestRegressor,
+ExtraTreesRegressor, AdaBoostClassifier, AdaBoostRegressor,
+GradientBoostingClassifier and GradientBoostingRegressor. AdaBoost and
+classic gradient boosting also accept typed `max_depth=None`; tree and
+forest depth mappings were already available.
+
+These are typed parameter/search mappings: native stored values normalize
+None depth to `unlimited_tree_depth`, leaf limits to zero, and feature
+selection to fraction `1._dp`. In particular, the feature reset overrides
+the default sqrt selection in ExtraTree/forest classifier configurations.
+Literal Python None introspection/round trips are not represented by these
+native control fields. Finite controls and existing constructor defaults
+are retained.
+
+The mappings work through `set_search_params`, dense GridSearchCV cloning
+and refitting, Pipeline `model__` names, and AdaBoost CART-base
+`estimator__` names (including `model__estimator__max_features`). Direct
+fit validation covers dense/CSR/CSC bare estimators and dense/CSR Pipeline
+fits. Generic sparse search and arbitrary AdaBoost base estimators remain
+outside this addition. Existing native zero-valued control extensions and
+other typed/native restrictions remain identified separately.

@@ -6259,3 +6259,8 @@ retained sklearn BSD terms. Native integer sentinel/adapters are MIT contributio
 Explicit work-stack tree growth and pruning reconstruction follow the
 DepthFirstTreeBuilder/_build_pruned_tree ordering in sklearn tree/_tree.pyx;
 splitter mathematics remain from the existing retained BSD translation.
+
+Typed None tree depth/leaf/feature search controls follow sklearn 1.6.1
+tree/_classes.py, ensemble/_forest.py, ensemble/_gb.py and
+ensemble/_weight_boosting.py under retained sklearn BSD terms. Native typed
+parameter mappings and nested-search integration are MIT contributions.

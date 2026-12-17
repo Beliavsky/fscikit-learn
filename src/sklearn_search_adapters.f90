@@ -925,7 +925,9 @@ contains
       end select
     class is(decision_tree_classifier)
       select case(name)
-      case('max_leaf_nodes');model%max_leaf_nodes=value%as_integer()
+      case('max_leaf_nodes')
+        model%max_leaf_nodes=0
+        if(value%kind/=5)model%max_leaf_nodes=value%as_integer()
       case('min_weight_fraction_leaf');model%min_weight_fraction_leaf=value%as_real()
       case('ccp_alpha');model%ccp_alpha=value%as_real()
       case('max_depth')
@@ -946,6 +948,7 @@ contains
       case('max_features')
         select case(value%kind)
         case(1);call model%set_max_features(value%as_real())
+        case(5);call model%set_max_features(1._dp)
         case(4);call model%set_max_features(value%as_text())
         case default;call model%set_max_features(value%as_integer())
         end select
@@ -956,7 +959,9 @@ contains
       end select
     class is(decision_tree_regressor)
       select case(name)
-      case('max_leaf_nodes');model%max_leaf_nodes=value%as_integer()
+      case('max_leaf_nodes')
+        model%max_leaf_nodes=0
+        if(value%kind/=5)model%max_leaf_nodes=value%as_integer()
       case('min_weight_fraction_leaf');model%min_weight_fraction_leaf=value%as_real()
       case('ccp_alpha');model%ccp_alpha=value%as_real()
       case('criterion');model%criterion=value%as_text()
@@ -978,6 +983,7 @@ contains
       case('max_features')
         select case(value%kind)
         case(1);call model%set_max_features(value%as_real())
+        case(5);call model%set_max_features(1._dp)
         case(4);call model%set_max_features(value%as_text())
         case default;call model%set_max_features(value%as_integer())
         end select
@@ -1045,7 +1051,9 @@ contains
       case('warm_start');model%warm_start=value%as_logical()
       case('oob_score');model%oob_score=value%as_logical()
       case('bootstrap');call model%set_bootstrap(value%as_logical())
-      case('max_leaf_nodes');model%max_leaf_nodes=value%as_integer()
+      case('max_leaf_nodes')
+        model%max_leaf_nodes=0
+        if(value%kind/=5)model%max_leaf_nodes=value%as_integer()
       case('min_weight_fraction_leaf');model%min_weight_fraction_leaf=value%as_real()
       case('ccp_alpha');model%ccp_alpha=value%as_real()
       case('criterion');model%criterion=value%as_text()
@@ -1076,6 +1084,7 @@ contains
       case('max_features')
         select case(value%kind)
         case(1);call model%set_max_features(value%as_real())
+        case(5);call model%set_max_features(1._dp)
         case(4);call model%set_max_features(value%as_text())
         case default;call model%set_max_features(value%as_integer())
         end select
@@ -1087,7 +1096,9 @@ contains
       case('warm_start');model%warm_start=value%as_logical()
       case('oob_score');model%oob_score=value%as_logical()
       case('bootstrap');call model%set_bootstrap(value%as_logical())
-      case('max_leaf_nodes');model%max_leaf_nodes=value%as_integer()
+      case('max_leaf_nodes')
+        model%max_leaf_nodes=0
+        if(value%kind/=5)model%max_leaf_nodes=value%as_integer()
       case('min_weight_fraction_leaf');model%min_weight_fraction_leaf=value%as_real()
       case('ccp_alpha');model%ccp_alpha=value%as_real()
       case('criterion');model%criterion=value%as_text()
@@ -1117,6 +1128,7 @@ contains
       case('max_features')
         select case(value%kind)
         case(1);call model%set_max_features(value%as_real())
+        case(5);call model%set_max_features(1._dp)
         case(4);call model%set_max_features(value%as_text())
         case default;call model%set_max_features(value%as_integer())
         end select
@@ -1129,11 +1141,15 @@ contains
       case('random_state');model%random_state=value%as_integer()
       case('tree_random_state');model%tree_random_state=value%as_integer()
       case('learning_rate');model%learning_rate=value%as_real()
-      case('max_depth');model%max_depth=value%as_integer()
+      case('max_depth')
+        model%max_depth=unlimited_tree_depth
+        if(value%kind/=5)model%max_depth=value%as_integer()
       case('criterion');model%criterion=value%as_text()
       case('splitter');model%splitter=value%as_text()
       case('min_impurity_decrease');model%min_impurity_decrease=value%as_real()
-      case('max_leaf_nodes');model%max_leaf_nodes=value%as_integer()
+      case('max_leaf_nodes')
+        model%max_leaf_nodes=0
+        if(value%kind/=5)model%max_leaf_nodes=value%as_integer()
       case('ccp_alpha');model%ccp_alpha=value%as_real()
       case('min_weight_fraction_leaf');model%min_weight_fraction_leaf=value%as_real()
       case('min_samples_leaf')
@@ -1152,6 +1168,7 @@ contains
         select case(value%kind)
         case(1);call model%set_max_features(value%as_real())
         case(3);done=.false.
+        case(5);call model%set_max_features(1._dp)
         case(4);call model%set_max_features(value%as_text())
         case default;call model%set_max_features(value%as_integer())
         end select
@@ -1163,11 +1180,15 @@ contains
       case('random_state');model%random_state=value%as_integer()
       case('tree_random_state');model%tree_random_state=value%as_integer()
       case('learning_rate');model%learning_rate=value%as_real()
-      case('max_depth');model%max_depth=value%as_integer()
+      case('max_depth')
+        model%max_depth=unlimited_tree_depth
+        if(value%kind/=5)model%max_depth=value%as_integer()
       case('criterion');model%criterion=value%as_text()
       case('splitter');model%splitter=value%as_text()
       case('min_impurity_decrease');model%min_impurity_decrease=value%as_real()
-      case('max_leaf_nodes');model%max_leaf_nodes=value%as_integer()
+      case('max_leaf_nodes')
+        model%max_leaf_nodes=0
+        if(value%kind/=5)model%max_leaf_nodes=value%as_integer()
       case('ccp_alpha');model%ccp_alpha=value%as_real()
       case('min_weight_fraction_leaf');model%min_weight_fraction_leaf=value%as_real()
       case('min_samples_leaf')
@@ -1186,6 +1207,7 @@ contains
         select case(value%kind)
         case(1);call model%set_max_features(value%as_real())
         case(3);done=.false.
+        case(5);call model%set_max_features(1._dp)
         case(4);call model%set_max_features(value%as_text())
         case default;call model%set_max_features(value%as_integer())
         end select
@@ -1200,13 +1222,17 @@ contains
       case('subsample');model%subsample=value%as_real()
       case('warm_start');model%warm_start=value%as_logical()
       case('criterion');model%criterion=value%as_text()
-      case('max_leaf_nodes');model%max_leaf_nodes=value%as_integer()
+      case('max_leaf_nodes')
+        model%max_leaf_nodes=0
+        if(value%kind/=5)model%max_leaf_nodes=value%as_integer()
       case('min_weight_fraction_leaf');model%min_weight_fraction_leaf=value%as_real()
       case('ccp_alpha');model%ccp_alpha=value%as_real()
       case('init_zero');model%init_zero=value%as_logical()
       case('min_impurity_decrease');model%min_impurity_decrease=value%as_real()
       case('n_estimators');model%n_estimators=value%as_integer()
-      case('max_depth');model%max_depth=value%as_integer()
+      case('max_depth')
+        model%max_depth=unlimited_tree_depth
+        if(value%kind/=5)model%max_depth=value%as_integer()
       case('min_samples_leaf')
         if(value%kind==1)then
           call model%set_min_samples_leaf(value%as_real())
@@ -1224,6 +1250,7 @@ contains
       case('max_features')
         select case(value%kind)
         case(1);call model%set_max_features(value%as_real())
+        case(5);call model%set_max_features(1._dp)
         case(4);call model%set_max_features(value%as_text())
         case default;call model%set_max_features(value%as_integer())
         end select
@@ -1238,7 +1265,9 @@ contains
       case('subsample');model%subsample=value%as_real()
       case('warm_start');model%warm_start=value%as_logical()
       case('n_estimators');model%n_estimators=value%as_integer()
-      case('max_depth');model%max_depth=value%as_integer()
+      case('max_depth')
+        model%max_depth=unlimited_tree_depth
+        if(value%kind/=5)model%max_depth=value%as_integer()
       case('min_samples_leaf')
         if(value%kind==1)then
           call model%set_min_samples_leaf(value%as_real())
@@ -1257,13 +1286,16 @@ contains
         else
           call model%set_min_samples_split(value%as_integer())
         end if
-      case('max_leaf_nodes');model%max_leaf_nodes=value%as_integer()
+      case('max_leaf_nodes')
+        model%max_leaf_nodes=0
+        if(value%kind/=5)model%max_leaf_nodes=value%as_integer()
       case('ccp_alpha');model%ccp_alpha=value%as_real()
       case('min_weight_fraction_leaf');model%min_weight_fraction_leaf=value%as_real()
       case('min_impurity_decrease');model%min_impurity_decrease=value%as_real()
       case('max_features')
         select case(value%kind)
         case(1);call model%set_max_features(value%as_real())
+        case(5);call model%set_max_features(1._dp)
         case(4);call model%set_max_features(value%as_text())
         case default;call model%set_max_features(value%as_integer())
         end select

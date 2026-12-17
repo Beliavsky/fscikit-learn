@@ -29798,3 +29798,34 @@ Temp workspace (503 files / 103,112,849 logical bytes), 20 staged executables
 Total removed generated logical bytes: 329,211,373, about 329 MB. Compact reports
 remain. API bytes were appended and coverage history preserved; this log was
 appended only.
+
+
+2026-12-17 - Typed None tree/ensemble search controls
+- Added max_leaf_nodes=None (zero unlimited sentinel) and max_features=None
+  (explicit all-feature fraction) to the eight adapter branches covering 12
+  tree/forest/AdaBoost/classic-boosting estimator variants. Added depth None
+  mappings to AdaBoost and classic boosting, retaining their defaults.
+- Tested nested Pipeline model__ and AdaBoost estimator__ controls, clone
+  reset, dense search/refit, dense/CSR/CSC direct fits and dense/CSR pipelines.
+- Checked fpm consumer: 11 native suites pass. Actual sklearn 1.6.1 oracle:
+  480 direct fits plus 24 eight-candidate three-fold searches, 14,376 groups,
+  no differences outside the existing floating tolerance. Predictions, all
+  search scores/ranks/selected indices, tree values/structure/thresholds and
+  fitted boosting outputs are exact. Impurity max error 2.220446049250313e-16;
+  importance max error 2.7755575615628914e-17.
+- Retained tree streams: 228 workflows, 912 fits, 912 pruning queries,
+  25,896 groups, 16,416 exact RNG observations, 108 paired target guards.
+  Retained AdaBoost: 288 workflows, 43,962 groups, 20,736 exact RNG observations.
+- Audit against 7bfb942c reconstructs the entire original adapter after
+  removing exactly the reviewed mappings. No numerical source module changed.
+- Initial diagnostic incorrectly used base_dispatch, which does not handle
+  forests. Switched it to the existing public search prediction adapters;
+  archived failed_driver_v1 evidence and reran the complete build/corpus.
+  No production algorithm change or corpus reduction was needed.
+- Removed two verified owned Temp workspaces, 28 hash-verified checked
+  executables and loose comparison files: 1,157,448,274 logical bytes total.
+  Compact reports remain in validation/results/tree_none_controls.
+- Appended API documentation, inserted coverage without rewriting historical
+  bytes, and retained sklearn attribution. MIT project licensing unchanged.
+  No new estimator name; sparse generic search, arbitrary AdaBoost bases and
+  complete sklearn functionality remain outside this addition.
