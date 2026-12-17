@@ -1,6 +1,7 @@
 ! Typed matrix-estimator adapters for sklearn model-selection contracts (BSD reference).
 ! Native storage, explicit base-estimator argument and registry are MIT integration.
 module sklearn_matrix_models
+  use sklearn_dummy_search,only:reset_dummy_fit,set_dummy_parameter
  use sklearn_frozen,only:frozen_estimator
  use sklearn_bagging,only:bagging_classifier,bagging_regressor
  use sklearn_common,only:dp,require,unique_labels
@@ -155,29 +156,9 @@ contains
     end associate
    end do
   type is(dummy_classifier)
-   do i=1,size(parameters%items)
-    associate(item=>parameters%items(i))
-     select case(item%name)
-     case('strategy');model%strategy=item%value%as_text()
-     case('random_state');model%random_state=item%value%as_integer()
-     case('constant');model%constant=item%value%as_integer()
-      if(allocated(model%constant_values)) deallocate(model%constant_values)
-     case default;call require(.false.,'unsupported matrix dummy_classifier parameter')
-     end select
-    end associate
-   end do
+   call set_search_params(model,parameters)
   type is(dummy_regressor)
-   do i=1,size(parameters%items)
-    associate(item=>parameters%items(i))
-     select case(item%name)
-     case('strategy');model%strategy=item%value%as_text()
-     case('quantile');model%quantile=item%value%as_real()
-     case('constant');model%constant=item%value%as_real()
-      if(allocated(model%constant_values)) deallocate(model%constant_values)
-     case default;call require(.false.,'unsupported matrix dummy_regressor parameter')
-     end select
-    end associate
-   end do
+   call set_search_params(model,parameters)
   type is(kernel_ridge)
    call set_search_params(model,parameters)
   type is(gaussian_process_regressor)

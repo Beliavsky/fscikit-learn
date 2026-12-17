@@ -1,5 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_dummy_search,only:reset_dummy_fit,set_dummy_parameter
   use sklearn_covariance_bridge
   use sklearn_outlier_bridge,only:outlier_leaf,outlier_method_supported,outlier_supported,outlier_score_supported,fit_outlier_storage,outlier_response,reset_outlier,set_outlier_parameter
   use sklearn_embedding_composition,only:reset_embedding,set_embedding_parameter
@@ -163,6 +164,7 @@ contains
     integer :: i
     logical::handled
     call reset_imputer_fit(model,handled);if(handled)return
+    call reset_dummy_fit(model,handled);if(handled)return
     call reset_covariance(model,handled);if(handled)return
     call reset_outlier(model,handled);if(handled)return
     call reset_embedding(model,handled);if(handled)return
@@ -400,6 +402,7 @@ contains
       end select
     end if
     call set_imputer_parameter(model,name,value,done);if(done)return
+    call set_dummy_parameter(model,name,value,done);if(done)return
     call set_covariance_parameter(model,name,value,done);if(done)return
     call set_outlier_parameter(model,name,value,done);if(done)return
     call set_embedding_parameter(model,name,value,done);if(done)return

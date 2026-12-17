@@ -32,7 +32,7 @@ module sklearn_dummy
     integer,allocatable::constant_values(:),classes_(:),n_classes_multi_(:)
     real(dp),allocatable::class_prior_(:)
     type(dummy_class_distribution),allocatable::distributions_(:)
-    logical::sparse_output_=.false.
+    logical::sparse_output_=.false.,constant_is_none=.false.
   contains
     procedure,private::class_fit_dv
     procedure,private::class_fit_dv_scalar
@@ -71,7 +71,7 @@ module sklearn_dummy
     real(dp)::constant=0,quantile=.5_dp,constant_=0
     real(dp),allocatable::constant_values(:),constants_(:)
     integer::n_outputs_=0,n_features_in_=0
-    logical::fitted_=.false.
+    logical::fitted_=.false.,constant_is_none=.false.,quantile_is_none=.false.
   contains
     procedure,private::reg_fit_dv
     procedure,private::reg_fit_dv_scalar
@@ -135,6 +135,7 @@ contains
     allocate(self%distributions_(self%n_outputs_))
     self%n_classes_multi_=spread(0,1,self%n_outputs_)
     if(self%strategy=='constant')then
+      call require(.not.self%constant_is_none,'dummy classifier constant must not be None')
       if(allocated(self%constant_values))then
         call require(size(self%constant_values)==self%n_outputs_,'dummy classifier constant count mismatch')
       else
@@ -194,6 +195,7 @@ contains
     allocate(self%distributions_(self%n_outputs_))
     self%n_classes_multi_=spread(0,1,self%n_outputs_)
     if(self%strategy=='constant')then
+      call require(.not.self%constant_is_none,'dummy classifier constant must not be None')
       if(allocated(self%constant_values))then
         call require(size(self%constant_values)==self%n_outputs_,'dummy classifier constant count mismatch')
       else
@@ -458,12 +460,14 @@ contains
     call require(all(ieee_is_finite(y)),'dummy regressor target must be finite')
     call require(any(self%strategy==[character(16)::'mean','median','quantile','constant']), &
       'unknown dummy regressor strategy')
+    call require(.not.self%quantile_is_none.or.self%strategy/='quantile','dummy quantile must not be None')
     q=self%quantile;if(self%strategy=='median')q=.5_dp
     call require(ieee_is_finite(self%quantile),'dummy quantile must be finite')
     call require(self%quantile>=0.and.self%quantile<=1,'invalid dummy quantile')
     self%n_outputs_=size(y,2);self%n_features_in_=p
     self%constants_=spread(0._dp,1,self%n_outputs_)
     if(self%strategy=='constant')then
+      call require(.not.self%constant_is_none,'dummy regressor constant must not be None')
       if(allocated(self%constant_values))then
         call require(size(self%constant_values)==self%n_outputs_,'dummy regressor constant count mismatch')
         call require(all(ieee_is_finite(self%constant_values)),'dummy regression constants must be finite')

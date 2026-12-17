@@ -30101,3 +30101,45 @@ and final loose comparison data were removed: 973,914,321 logical bytes.
 Reports/logs and small earlier evidence remain. Scratch files were untouched.
 Root MIT license is unchanged; BSD attribution and API/coverage notes
 identify limitations. No remote push and no estimator inventory increase.
+
+
+2026-12-17: Dummy constructor/search and clone integration
+Baseline dfc1e3f7. Added sklearn_dummy_search and shared constructor/reset
+hooks in feature composition, scalar search and matrix search. Existing
+matrix scalar parameter support now delegates to the same adapter as the
+new vector path. Class/regression constants accept output arrays as well
+as scalars; scalar assignment clears previous arrays. Integer classifier
+labels include the minimum native value. Explicit constant/quantile None
+state survives cloning and is checked by the consuming fit strategy.
+Numeric direct-field defaults are retained and documented as existing native
+adaptations. Generic RNG/None random_state and other documented gaps remain.
+
+The sklearn_dummy production diff is audited against the baseline: two
+None-state declarations and four fit validation guards, with all arithmetic
+unchanged. Constructor reconstruction clears private fitted strategy and
+all public fitted metadata/arrays. Scalar and matrix parameter paths share
+validation and clone behavior. No new algorithm or estimator name was added.
+
+One fresh checked fpm consumer used gfortran 15.2 / fpm 0.14.0 and bounds,
+backtrace and invalid/zero/overflow traps. It was stopped/resumed twice
+for review corrections: use predict_class for scalar classifier search
+responses, and allow the minimum native integer in array constant checks.
+The exact owned process tree was stopped and terminal state verified before
+edits; the same bounded Temp workspace was reused. Interrupted snapshots
+are retained as evidence. Final input hashes remained fixed through testing.
+
+All seven native suites passed. Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy
+1.15.3 passed 576 new configurations, 7,872 outer CV fits, 576 refits and
+37,952 fields, covering every strategy, scalar targets, binary multilabel
+classification/multioutput regression, weights, prefitted prototypes and
+bare/dense/CSR/nested CSR pipelines. Labels, best indices and ranks were
+exact; maximum continuous difference 1.7763568394002505e-15. Six matching
+rejection checks passed, including None strategies and unfitted clones.
+Retained direct comparisons passed 13,084 configurations, 69,096 groups
+and 130 expected Source/native rejections (existing tolerances unchanged).
+Evidence: validation/results/dummy_search/report.json.
+
+The 441-file owned workspace, nine hash-verified executables and loose
+comparison files were removed: 446,864,209 logical bytes. Reports/logs
+remain; scratch files were untouched. Root MIT license remains unchanged,
+BSD attribution retained, and API/coverage limits documented. No push.

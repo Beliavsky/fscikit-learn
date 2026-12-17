@@ -6321,3 +6321,9 @@ Covariance composition, constructor and clone adapters follow scikit-learn
 `frozen/_frozen.py` and `model_selection/_search.py`. The upstream
 BSD-3-Clause notice remains in LICENSES/scikit-learn-COPYING. Typed Fortran
 storage, fitted-state, reset and parameter adapters are MIT contributions.
+
+Dummy constructor/reset adapters and explicit None parameter guards follow
+scikit-learn 1.6.1 `dummy.py`, `base.py`, `pipeline.py` and
+`model_selection/_search.py`. The BSD-3-Clause notice remains in
+LICENSES/scikit-learn-COPYING. Typed Fortran scalar/array parameter storage
+and constructor-only clone integration are MIT contributions.

@@ -28267,3 +28267,34 @@ not guaranteed for mathematically tied candidates: a retained mean-centered
 ShrunkCovariance case differs in one rank after an 8.9e-16 rounding change.
 The comparison grid uses StandardScaler(with_mean=False) to exercise
 distinct candidates; numerical kernels and ranking logic are unchanged.
+
+
+### Dummy constructor parameters and cloning (2026-12-17)
+
+`set_search_params` and the matrix search parameter path share DummyClassifier
+and DummyRegressor constructor adapters. Root and nested pipeline parameter
+names support strategy and constant for both, integer random_state for the
+classifier, and numeric quantile for the regressor. Constant can be scalar
+or an output array: integer labels for classification, real values for
+regression. A scalar replaces any previous array. Class arrays must contain
+finite integral values in the native integer range, including its minimum.
+Array lengths are checked against the fitted number of outputs.
+
+`param()` for constant or quantile preserves explicit None through cloning.
+Fitting rejects None constant for strategy=constant and None quantile for
+strategy=quantile; irrelevant None parameters are accepted. Setting a numeric
+value with the typed adapter clears the corresponding None flag. The direct
+Fortran fields retain their earlier numeric defaults (constant=0 and
+quantile=0.5); these are existing native adaptations of Python's None defaults.
+After setting None, use the typed adapter to restore numeric state.
+
+`clone_model` and search cloning retain constructor values and discard all
+learned class distributions, priors, fitted strategy, constants and output
+metadata. Existing dense, sparse and multioutput fitting/prediction kernels
+are retained. Dense-input searches can create CSR final inputs through a
+FunctionTransformer step; this does not add direct CSR GridSearchCV input.
+Validation covers every strategy, integer seeds, positive/zero fit weights,
+prefitted prototypes, binary multilabel classification and multioutput
+regression through bare, dense, CSR and nested CSR pipelines. Generic RNG
+objects/None random_state, non-integer class-label types, full metadata
+routing and recoverable exceptions remain gaps. No new estimator is added.
