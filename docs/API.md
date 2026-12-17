@@ -28591,3 +28591,38 @@ Finite real64/native-index inputs, existing storage/constructor conventions,
 other compilers/backends, extreme-range/nonfinite solutions, metadata and
 recoverable-error parity remain subject to the documented package limits.
 No new estimator name or non-sklearn algorithm; full translation is incomplete.
+
+
+## BayesianRidge economy SVD and posterior uncertainty (2026-12-17)
+
+BayesianRidge uses an internal economy DGESDD adapter, with the retained
+SciPy/OpenBLAS Householder norm convention and NumPy C-order feature means.
+The public estimator API is unchanged. Vector and one-column targets, optional
+sample weights, covariance, predictive standard deviations and likelihood
+history follow the pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 reference.
+Scalar log-score domain checks for zero precisions remain in place.
+
+The returned sigma_ remains a full feature-by-feature matrix. In wide designs,
+sklearn constructs it from the thin right singular vectors; unused null-space
+directions therefore follow that Source convention, including uncertainty at
+queries outside the training row space. This is not a claim of a general
+backend-independent choice of singular vectors in degenerate subspaces.
+
+The internal SVD now stores thin factors instead of a feature-square temporary.
+An isolated 4-by-200000 adapter test peaked at 35565568 bytes (under 128 MiB),
+avoiding the former 320000000000-byte feature-square SVD factor. This memory
+bound applies to factorization only: full BayesianRidge fitting still allocates
+sigma_ with O(n_features**2) storage.
+
+Reproduce with validation/build_bayesian_svd.py and
+validation/check_bayesian_svd.py. The unchanged strict comparison oracles pass
+186 controls and 80 history configurations (rtol=atol=3e-8). The old kernel
+fails 21 and 12 respectively on the same isolated probe; the new kernel has
+zero failures. The added public estimator oracle passes 336 configurations
+and 59303 scalar fields, including arbitrary/coordinate queries, weighted
+centering, rank deficiency, all-zero designs, column targets and capped fits;
+maximum scaled error is 1.743852415937824e-13. Eight checked native suites and
+20 invalid-input guards pass. Retained direct RANSAC checks pass 648 cases
+(181 accepted fits and 467 matching Source rejections), plus 21 Source guards.
+These results qualify the pinned Windows/gfortran 15.2 backend, rather than
+promising bitwise agreement across all LAPACK/BLAS implementations.

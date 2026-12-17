@@ -65,3 +65,12 @@ OLS-BLAS-PROVENANCE.json and OPENBLAS-SMALL-GEMM-LICENSE attribute the scalar
 bounded multi-target FMA prediction adapter to OpenBLAS 0.3.29's small NT GEMM
 kernel/permit, Copyright (c) 2021, The OpenBLAS Project. This does not reproduce
 all NumPy backend/layout dispatch choices; large products keep MATMUL.
+
+
+BayesianRidge economy SVD uses the private fsk_svd_scipy_dgesdd entry, with
+only identifier renames to retained SciPy-compatible Householder callers and
+free-form continuation wrapping. SCIPY-SVD-PROVENANCE.json records source and
+adaptation hashes; reproduce with validation/import_scipy_svd.py. Shared
+DGESDD/factorization routines remain unchanged. LAPACK BSD and the retained
+OpenBLAS NRM2 attribution apply; the typed adapter is MIT. Economy factorization
+does not remove the public estimator's feature-square covariance allocation.

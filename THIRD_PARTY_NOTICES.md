@@ -6345,7 +6345,7 @@ TheilSen private Householder norms transcribe OpenBLAS 0.3.28 x86-64 nrm2.S
 extended accumulation. University of Texas at Austin copyright and full BSD
 conditions are retained in vendor/lapack-svd/OPENBLAS-NRM2-LICENSE and the
 adapted source header. NRM2-PROVENANCE.json records the source URL and hashes.
-Only private TheilSen QR/bidiagonal callers use this norm; shared LAPACK
+Private TheilSen, OLS and BayesianRidge callers use this norm; shared LAPACK
 factorization routines and their reference DNRM2 are not rewritten.
 
 TheilSen spatial-median scalar reductions follow NumPy 2.2.6 pairwise
@@ -6365,3 +6365,11 @@ GEMM accumulation and its size permit. Copyright (c) 2021, The OpenBLAS Project
 and full BSD conditions are retained in OPENBLAS-SMALL-GEMM-LICENSE.
 OLS-BLAS-PROVENANCE.json records the original kernel/permit/dispatch URLs and
 hashes and local adaptation hash. Existing vector/GEMV notices still apply.
+
+
+BayesianRidge additionally uses a private LAPACK 3.12.0 DGESDD entry with the
+existing attributed SciPy/OpenBLAS 0.3.28 Householder norm callers. Shared
+DGESDD and shared factorization sources are unchanged. SCIPY-SVD-PROVENANCE.json
+records original, retained and private-source hashes and identifier renames.
+The retained LAPACK BSD license and OPENBLAS-NRM2-LICENSE apply; the typed
+storage/workspace/IEEE adapter is an original MIT contribution.

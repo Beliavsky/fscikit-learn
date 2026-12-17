@@ -1,7 +1,9 @@
 ! sklearn 1.6.1 linear_model/_bayes.py and _base.py (BSD-3-Clause).
 ! Native SVD integration, rank adapters and IEEE preservation are MIT.
 module sklearn_bayesian_ridge_core
-  use sklearn_common,only:dp,require,check_xy,check_x,dense_svd
+  use sklearn_common,only:dp,require,check_xy,check_x
+  use sklearn_bayesian_svd,only:bayesian_economy_svd
+  use sklearn_ridge_estimator_core,only:column_means
   use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
   use,intrinsic::ieee_arithmetic
   use,intrinsic::ieee_exceptions
@@ -38,7 +40,7 @@ contains
     integer,intent(out)::n_iter,rank
     logical,intent(out)::converged
     real(dp),optional,intent(in)::sample_weight(:)
-    real(dp),allocatable::xc(:,:),yc(:),s(:),u(:,:),v(:,:),eigen(:),old(:),xt_y(:),temporary(:),history(:),scaled(:,:)
+    real(dp),allocatable::xc(:,:),yc(:),s(:),u(:,:),v(:,:),vt(:,:),eigen(:),old(:),xt_y(:),temporary(:),history(:),scaled(:,:)
     real(dp)::precision(size(x,2))
     real(dp)::weight(size(y)),root_weight(size(y)),mean_y,mass,gamma,rss,variance,logdet,score
     integer::n,p,k,i,j,iteration
@@ -57,16 +59,14 @@ contains
     call require(all(weight>=0),'BayesianRidge sample weights must be nonnegative')
     n=size(y);p=size(x,2);k=min(n,p);mass=numpy_sum(weight)
     if(fit_intercept)call require(mass>0,'BayesianRidge centering weights must have positive sum')
-    allocate(xc(n,p),yc(n),x_offset(p),s(p),u(n,p),v(p,p),eigen(k),coef(p),old(p),xt_y(p))
+    allocate(xc(n,p),yc(n),x_offset(p),eigen(k),coef(p),old(p),xt_y(p))
     x_offset=0;mean_y=0
     if(fit_intercept)then
-      do j=1,p
-        x_offset(j)=numpy_sum(weight*x(:,j))/mass
-      end do
+      x_offset=column_means(x,sample_weight)
       mean_y=numpy_sum(weight*y)/mass
     end if
     root_weight=sqrt(weight);xc=(x-spread(x_offset,1,n))*spread(root_weight,2,p);yc=(y-mean_y)*root_weight
-    call dense_svd(xc,s,u,v);eigen=s(:k)**2
+    call bayesian_economy_svd(xc,s,u,vt);v=transpose(vt);eigen=s**2
     rank=count(s>epsilon(1._dp)*max(n,p)*maxval(s));xt_y=matmul(transpose(xc),yc)
     do i=1,size(ieee_all)
       call ieee_get_flag(ieee_all(i),raised(i));call ieee_get_halting_mode(ieee_all(i),halting(i))

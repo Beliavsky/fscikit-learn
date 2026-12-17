@@ -30407,3 +30407,28 @@ Documented finite real64/native-index, compiler/backend/layout dispatch,
 extreme-range/nonfinite-solution, metadata and recoverable-error limits.
 No estimator name or non-sklearn algorithm added. Scratch untouched. No push.
 The original full sklearn translation goal remains active and incomplete.
+
+
+## 2026-12-17 - BayesianRidge economy SVD and posterior parity
+
+Replaced the BayesianRidge Jacobi factorization with a private economy DGESDD
+adapter and the existing Source C-order column means. Posterior updates,
+likelihood arithmetic, covariance formula and zero-precision log guards remain
+byte-identical apart from five audited integration replacements. The adapter
+preserves input and complete caller IEEE status. LAPACK/OpenBLAS BSD attribution
+and reproducible private-source hashes are retained; package license remains MIT.
+
+Validation: eight checked native suites; strict actual sklearn controls 186/186
+and histories 80/80; prior kernel fails 21 and 12 cases on those same probes.
+New public covariance/query oracle: 336 cases, 59303 fields, maximum scaled
+error 1.743852415937824e-13 at unchanged rtol=atol=3e-8. Twenty Source/native
+invalid-input guards pass. Retained RANSAC: 648 cases, 181 accepted and 467
+matching Source rejections, max absolute error 3.8835601401387976e-12; 21 Source
+guards retained. Isolated 4x200000 thin-SVD peak working set 35565568 bytes,
+avoiding a 320000000000-byte SVD temporary; full fitting still stores sigma_(p,p).
+
+All owned compiler workspaces, checked executables and loose case files were
+removed after successful validation, releasing 486495618 logical bytes. Logs
+and structured reports remain in validation/results/bayesian_svd. A memory
+helper docstring was clarified after validation with executable AST unchanged.
+No push performed.

@@ -1,0 +1,32 @@
+{
+  "upstream": {
+    "url": "https://codeload.github.com/Reference-LAPACK/lapack/tar.gz/refs/tags/v3.12.0",
+    "sha256": "eac9570f8e0ad6f30ce4b963f4f033f0f643e7c3912fc9ee6cd99120675ad48b",
+    "version": "3.12.0"
+  },
+  "original": {
+    "upstream": "lapack-3.12.0/SRC/dgesdd.f",
+    "original_sha256": "5f7f4c28cb15d250e25820c75e50cfe36258b851f0204178fd2e3ef8de2fa36c",
+    "local": "vendor/lapack-svd/src/fsk_svd_dgesdd.f90",
+    "adapted_sha256_normalized_lf": "8f6017a4616958d01de97b8f54c7fa41b0cbaaaa7e044c1769e45783bf461e8a"
+  },
+  "source_sha256": "8f6017a4616958d01de97b8f54c7fa41b0cbaaaa7e044c1769e45783bf461e8a",
+  "local": "vendor/lapack-svd/src/fsk_svd_scipy_dgesdd.f90",
+  "local_sha256_normalized_lf": "5c5495c762876b7070a70af3301ac4c630340ae54516f95fece89367dc9fd121",
+  "renames": {
+    "fsk_svd_dgesdd": "fsk_svd_scipy_dgesdd",
+    "fsk_svd_dgeqrf": "fsk_svd_theil_dgeqrf",
+    "fsk_svd_dgeqr2": "fsk_svd_theil_dgeqr2",
+    "fsk_svd_dgelqf": "fsk_svd_theil_dgelqf",
+    "fsk_svd_dgelq2": "fsk_svd_theil_dgelq2",
+    "fsk_svd_dgebrd": "fsk_svd_theil_dgebrd",
+    "fsk_svd_dgebd2": "fsk_svd_theil_dgebd2",
+    "fsk_svd_dlabrd": "fsk_svd_theil_dlabrd",
+    "fsk_svd_dlarfg": "fsk_svd_theil_dlarfg"
+  },
+  "adaptations": [
+    "Private entry reuses retained SciPy/OpenBLAS 0.3.28 Householder norm callers; all numerical statements otherwise unchanged.",
+    "Existing shared DGESDD and factorization sources are untouched."
+  ],
+  "license": "LICENSE"
+}
