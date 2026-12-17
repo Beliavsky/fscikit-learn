@@ -8,6 +8,20 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+ARDRegression now uses the SciPy pinvh LAPACK EV-driver convention and
+C-order feature means, replacing its private Jacobi pseudoinverse. Five retained
+BSD LAPACK routines and an MIT storage/workspace/IEEE adapter are added; shared
+sources and posterior/pruning/likelihood formulas remain unchanged. Eight
+checked suites, 218 actual SciPy matrix cases (including blocked and extreme
+scaling paths), 16 ARD guards and 186 BayesianRidge cases pass. Maximum normalized
+matrix error is 1.111e-14. IMPORTANT: the strict public ARD grid still fails
+8/152 configurations (54,59,66,71,102,107,114,119), exactly reproduced with the
+prior kernel on the same payload. Its standalone exit remains 1 and
+strict_ard_parity remains false. These centered wide/two-sample numerical
+mismatches are unresolved; 144 configurations pass. Owned workspaces, checked
+executables and loose artifacts were removed (459644702 logical bytes). See
+the 2026-12-17 ARD API note and ard_pinvh validators. Full translation is incomplete.
+
 BayesianRidge now uses a SciPy-compatible economy DGESDD path and C-order
 feature centering. This closes all 21 control-grid and 12 likelihood-history
 failures reproduced with the prior kernel, without tolerance changes. Current

@@ -30432,3 +30432,34 @@ removed after successful validation, releasing 486495618 logical bytes. Logs
 and structured reports remain in validation/results/bayesian_svd. A memory
 helper docstring was clarified after validation with executable AST unchanged.
 No push performed.
+
+
+## 2026-12-17 - ARDRegression EV-driver pseudoinverse
+
+Added retained LAPACK 3.12.0 DSYEV/DORGTR/DORGQL/DORG2L/DSTEQR closure with
+source/archive/converted SHA256 provenance and BSD attribution. ARD's private
+Jacobi pseudoinverse is replaced by an MIT lower-triangle EV adapter matching
+SciPy pinvh cutoff, eigenvector scaling and empty-matrix conventions, with
+input and complete IEEE preservation. Feature centering reuses C-order column
+means. An exact baseline audit verifies all other update/pruning/Woodbury/
+likelihood code unchanged against 961ee876. Root MIT retained.
+
+Validation: eight checked public native suites; 151 basic/spectral, 26 blocked
+129x129, and 41 extreme-scale actual SciPy matrix cases pass at normalized
+rtol=atol=3e-8 (maximum error 1.1104826495530464e-14). Sixteen invalid-input
+guards and 186 retained BayesianRidge cases pass. Old and new isolated kernel
+probes both pass the basic 151 matrix cases.
+
+Strict ARD integration remains INCOMPLETE: 144/152 configurations pass; indices
+54,59,66,71,102,107,114,119 fail for both old and new kernels with unchanged
+inputs, fixtures and tolerances. These centered wide/two-sample numerical gaps
+are recorded, not corrected or hidden; compare_ard.py still exits 1 and the
+qualified report states strict_ard_parity=false. Payload SHA256:
+12835f436c9abb6ed8e804dc4e7a9e7edc86312dbf0ee9f8eb0e20c7d7150376.
+A blank-output parsing issue in the matrix harness was corrected before final
+validation; the diagnostic is retained. Both exact live workspaces were reused
+and then removed after checked hash/reparse audits. Compiler files, twelve
+public binaries, four probe binaries and loose cases/caches were cleaned,
+releasing 459644702 logical bytes. Structured reports and logs remain under
+validation/results/ard_pinvh. No estimator/extension added, no push performed;
+full sklearn translation and the eight ARD mismatches remain open.

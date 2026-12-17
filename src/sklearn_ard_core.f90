@@ -2,7 +2,9 @@
 ! sklearn 1.6.1 linear_model/_bayes.py (BSD-3-Clause).
 ! Native Hermitian pseudoinverse and numerical integration are MIT.
 module sklearn_ard_core
-  use sklearn_common,only:dp,require,check_xy,check_x,symmetric_eigen
+  use sklearn_common,only:dp,require,check_xy,check_x
+  use sklearn_ard_pinvh,only:hermitian_inverse=>ard_hermitian_inverse
+  use sklearn_ridge_estimator_core,only:column_means
   use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
   use,intrinsic::ieee_arithmetic
   use,intrinsic::ieee_exceptions
@@ -10,24 +12,6 @@ module sklearn_ard_core
   private
   public::ard_solve
 contains
-  function hermitian_inverse(a)result(b)
-    real(dp),intent(in)::a(:,:)
-    real(dp)::b(size(a,1),size(a,1)),w(size(a,1),size(a,1)),v(size(a,1),size(a,1)),e(size(a,1)),cut
-    integer::i,j,n
-    n=size(a,1);b=0
-    if(n==0)return
-    call require(all(ieee_is_finite(a)),'ARD posterior precision must be finite')
-    ! scipy.linalg.pinvh uses the lower triangle and n*eps relative cutoff.
-    do j=1,n
-      do i=j,n
-        w(i,j)=a(i,j);w(j,i)=a(i,j)
-      end do
-    end do
-    call symmetric_eigen(w,e,v);cut=n*epsilon(1._dp)*maxval(abs(e))
-    do i=1,n
-      if(abs(e(i))>cut)b=b+spread(v(:,i),2,n)*spread(v(:,i),1,n)/e(i)
-    end do
-  end function
   real(dp)function logdet(a)result(value)
     real(dp),intent(in)::a(:,:)
     real(dp)::w(size(a,1),size(a,1)),row(size(a,1)),pivot
@@ -71,9 +55,7 @@ contains
     n=size(y);p=size(x,2);allocate(xc(n,p),yc(n),coef(p),lambda(p),offset(p),old(p),history(max_iter))
     offset=0;mean_y=0
     if(fit_intercept)then
-      do j=1,p
-        offset(j)=numpy_sum(x(:,j))/n
-      end do
+      offset=column_means(x)
       mean_y=numpy_sum(y)/n
     end if
     xc=x-spread(offset,1,n);yc=y-mean_y;coef=0;lambda=1;old=0;keep=[(j,j=1,p)]

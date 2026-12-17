@@ -6373,3 +6373,11 @@ DGESDD and shared factorization sources are unchanged. SCIPY-SVD-PROVENANCE.json
 records original, retained and private-source hashes and identifier renames.
 The retained LAPACK BSD license and OPENBLAS-NRM2-LICENSE apply; the typed
 storage/workspace/IEEE adapter is an original MIT contribution.
+
+
+ARDRegression's EV-driver posterior pseudoinverse adds namespaced LAPACK
+3.12.0 DSYEV/DORGTR/DORGQL/DORG2L/DSTEQR with their retained BSD license in
+vendor/lapack-svd/LICENSE. PINVH-PROVENANCE.json records original, converted
+and archive hashes. The integration follows scipy.linalg.pinvh's driver,
+cutoff and eigenvector-column scaling conventions; existing upstream BSD
+notices remain. The typed workspace/storage/IEEE adapter is original MIT.

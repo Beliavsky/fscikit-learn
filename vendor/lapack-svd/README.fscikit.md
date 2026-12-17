@@ -74,3 +74,12 @@ adaptation hashes; reproduce with validation/import_scipy_svd.py. Shared
 DGESDD/factorization routines remain unchanged. LAPACK BSD and the retained
 OpenBLAS NRM2 attribution apply; the typed adapter is MIT. Economy factorization
 does not remove the public estimator's feature-square covariance allocation.
+
+
+ARDRegression uses the EV-driver pinvh convention through DSYEV and four new
+closure routines: DORGTR, DORGQL, DORG2L and DSTEQR. PINVH-PROVENANCE.json
+records their pinned LAPACK 3.12.0 source and converted hashes; reproduce with
+validation/import_pinvh_lapack.py. Existing adapted/shared routines are reused
+without edits. The retained LAPACK BSD license applies, and the typed adapter
+is MIT. Direct matrix tests include blocked and internal rescaling paths;
+eight existing strict full-estimator ARD mismatches remain explicitly qualified.

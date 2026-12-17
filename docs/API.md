@@ -28626,3 +28626,44 @@ maximum scaled error is 1.743852415937824e-13. Eight checked native suites and
 (181 accepted fits and 467 matching Source rejections), plus 21 Source guards.
 These results qualify the pinned Windows/gfortran 15.2 backend, rather than
 promising bitwise agreement across all LAPACK/BLAS implementations.
+
+
+## ARDRegression EV-driver pseudoinverse (2026-12-17)
+
+ARDRegression now computes its Hermitian posterior pseudoinverse through the
+same LAPACK EV-driver convention as scipy.linalg.pinvh. The internal adapter
+uses the lower triangle, retains eigenvalues with abs(s) > max(abs(s))*n*eps,
+scales retained eigenvector columns before their matrix product, accepts an
+empty precision matrix, preserves the input, and restores complete caller IEEE
+status. C-order column means reuse the existing Ridge preprocessing helper.
+Pruning, posterior-update, Woodbury and likelihood formulas are unchanged.
+
+The root package remains MIT. Five namespaced LAPACK 3.12.0 routines are added
+under their retained BSD license: DSYEV, DORGTR, DORGQL, DORG2L and DSTEQR.
+PINVH-PROVENANCE.json records pinned archive/original/converted hashes; reproduce
+with validation/import_pinvh_lapack.py. Existing shared eigensolvers and other
+retained LAPACK sources are unchanged.
+
+Eight checked native suites pass. Direct actual SciPy 1.15.3 comparisons pass
+151 small/spectral cases, 26 blocked-path cases (129-by-129), and 41 scaling
+cases reaching 1e-307 and 1e300. The inverse is normalized by its maximum
+absolute Source entry before unchanged rtol=atol=3e-8 comparisons, including
+lower/upper disagreement, negative/zero eigenvalues and exact cutoff ties.
+Maximum scaled error across these 218 cases is 1.1104826495530464e-14.
+Sixteen ARD invalid-input guards and 186 retained BayesianRidge cases pass.
+
+Full ARD parity is still incomplete: the unchanged strict 152-case public
+estimator oracle has EIGHT FAILURES, indices 54,59,66,71,102,107,114,119.
+They reproduce with both the prior 961ee876 kernel and the new kernel on the
+same payload. These centered wide/two-sample fits differ in coefficients,
+precisions, covariance, predictions and/or score histories. The standalone
+compare_ard.py continues to exit 1. The new check_ard_pinvh.py verifies the
+unchanged failure list and reports strict_ard_parity=false; its qualified
+completion is not a claim that these eight failures are resolved. The source
+payload SHA256 is
+12835f436c9abb6ed8e804dc4e7a9e7edc86312dbf0ee9f8eb0e20c7d7150376.
+
+Reproduce with validation/probe_ard_pinvh.py, validation/build_ard_pinvh.py and
+validation/check_ard_pinvh.py. The probe preserves actual old/new strict
+reports. This adds no estimator or extension beyond sklearn and does not
+establish arbitrary-backend bitwise agreement or complete ARD functionality.
