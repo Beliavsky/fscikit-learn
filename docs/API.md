@@ -27597,3 +27597,37 @@ Nearest-neighbor dispatch, distance/reduction arithmetic, 500-row batching and
 IEEE/input preservation remain unchanged. Dense real64 inputs retain the
 existing validation requirements. Process-global None and an n_jobs interface
 remain unsupported.
+
+
+### RandomForest and ExtraTrees public borrowed fitting streams (2026-12-16)
+
+`random_forest_classifier`, `extra_trees_classifier`, `random_forest_regressor`
+and `extra_trees_regressor` accept an optional final `random_state` argument of
+type `legacy_random_state` on every public fit overload. This includes dense,
+CSR and CSC inputs and vector/matrix targets (24 estimator/input/target forms).
+For example:
+
+```fortran
+call rng%seed(42)
+call model%fit(x, y, random_state=rng)
+model%warm_start = .true.
+model%n_estimators = model%n_estimators + 5
+call model%fit(x_csc, y, random_state=rng)
+```
+
+The stream overrides the constructor integer seed for that call and is not
+retained. New fits consume the tree seed batch before fitting component trees.
+Warm growth consumes the existing-tree skip draws and new-tree seeds; a warm
+fit without new trees consumes no forest seeds. Gaussian caches remain intact.
+Component trees use their independent integer seeds for splitting and bootstrap
+sampling. Integer-seed calls and the existing regressor fit_with_rng interfaces
+remain available. Both paths use the pre-generated seed batch.
+
+These method arguments adapt sklearn constructor RandomState objects. Generic
+composition/search stream propagation, process-global None and parallel job
+interfaces remain gaps. Existing typed input, warm-start shape and estimator
+validation restrictions are retained. No stream reference survives a fit call.
+
+Classifier OOB target guards retain an earlier native validation order: some
+sklearn OOB target checks occur after tree fitting. Failed-fit RNG advancement
+for these guards remains a known gap beyond the validated successful fits.

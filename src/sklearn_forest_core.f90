@@ -338,21 +338,23 @@ contains
       end do
     end do
   end subroutine
-  subroutine forest_classifier_fit(self,x,y,sample_weight)
+  subroutine forest_classifier_fit(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(random_forest_classifier),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call forest_classifier_fit_body(self,x,reshape(y,[size(y),1]),sample_weight)
+    call forest_classifier_fit_body(self,x,reshape(y,[size(y),1]),sample_weight,random_stream=random_state)
   end subroutine
-  subroutine forest_classifier_fit_multi(self,x,y,sample_weight)
+  subroutine forest_classifier_fit_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(random_forest_classifier),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call forest_classifier_fit_body(self,x,y,sample_weight)
+    call forest_classifier_fit_body(self,x,y,sample_weight,random_stream=random_state)
   end subroutine
-  subroutine forest_classifier_fit_body(self,x,y,sample_weight,sparse_design)
+  subroutine forest_classifier_fit_body(self,x,y,sample_weight,sparse_design,random_stream)
     class(random_forest_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:,:)
@@ -361,12 +363,15 @@ contains
     type(csr_matrix)::oob_design,sparse_query
     type(decision_tree_classifier),allocatable::grown(:)
     logical::recompute_oob
-    integer::old
-    type(legacy_random_state) :: seeds,draws
+    integer::old,control_seed
+    type(legacy_random_state),optional,target,intent(inout)::random_stream
+    type(legacy_random_state),target::local_seeds
+    type(legacy_random_state),pointer::seeds
+    type(legacy_random_state)::draws
     real(dp) :: w(size(y,1)),tree_weights(size(y,1)),normalizer
     real(dp), allocatable :: factors(:)
     integer :: i,j,k,c,n,p,q,features,seed,ns,nontrivial,at,counts(size(y,1)),encoded(size(y,1),size(y,2))
-    integer, allocatable :: indices(:),unsampled(:),oob_labels(:,:)
+    integer, allocatable :: indices(:),forest_seeds(:),unsampled(:),oob_labels(:,:)
     type(tree_probability),allocatable::oob(:),prob(:)
     real(dp),allocatable::query(:,:)
     if(.not.present(sparse_design))call check_forest_training(x,size(y,1),self%criterion)
@@ -385,10 +390,11 @@ contains
       call require(q==self%n_outputs_,'warm-start forest output count must remain unchanged')
     end if
     recompute_oob=self%oob_score.and.(self%n_estimators>old.or..not.allocated(self%oob_counts_))
+    control_seed=self%random_state;if(present(random_stream))control_seed=0
     call check_forest_controls(self%max_depth, &
       self%split_control_%resolve(self%min_samples_split,size(y,1),2,.true.), &
       self%leaf_control_%resolve(self%min_samples_leaf,size(y,1),1,.false.),self%max_leaf_nodes, &
-      self%max_features,self%random_state,self%min_impurity_decrease,self%ccp_alpha,self%min_weight_fraction_leaf,size(x,2))
+      self%max_features,control_seed,self%min_impurity_decrease,self%ccp_alpha,self%min_weight_fraction_leaf,size(x,2))
     call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown forest classification criterion')
     call require(self%bootstrap.or..not.self%oob_score,'forest OOB scoring requires bootstrap')
     call require(.not.(allocated(self%class_weight_values).and.allocated(self%class_weight_values_multi)), &
@@ -440,7 +446,18 @@ contains
       allocate(oob(q),self%oob_counts_(n));self%oob_counts_=0
       do k=1,q;allocate(oob(k)%values(n,self%n_classes_multi_(k)));oob(k)%values=0;end do
     end if
-    allocate(indices(ns));call seeds%seed(self%random_state)
+    allocate(indices(ns))
+    if(present(random_stream))then
+      seeds=>random_stream
+    else
+      call local_seeds%seed(self%random_state);seeds=>local_seeds
+    end if
+    allocate(forest_seeds(self%n_estimators))
+    if(.not.present(random_stream).or.self%n_estimators>old)then
+      do i=1,self%n_estimators
+        forest_seeds(i)=seeds%integer_index(2147483647)-1
+      end do
+    end if
 
     if(old==0)then
       if(allocated(self%estimators_))deallocate(self%estimators_)
@@ -451,7 +468,11 @@ contains
     end if
     self%feature_importances_=spread(0._dp,1,p);nontrivial=0
     do i=1,self%n_estimators
-      seed=seeds%integer_index(2147483647)-1
+      if(present(random_stream).and.old==self%n_estimators)then
+        seed=self%estimators_(i)%random_state
+      else
+        seed=forest_seeds(i)
+      end if
       if(i>old)then
       tree_weights=w
       if(self%bootstrap) then
@@ -554,23 +575,25 @@ contains
       end if
     end if
   end subroutine
-  subroutine extra_classifier_fit(self,x,y,sample_weight)
+  subroutine extra_classifier_fit(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(extra_trees_classifier),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     if(.not.self%bootstrap_set_)self%bootstrap=.false.
     self%random_thresholds=.true.
-    call forest_classifier_fit(self,x,y,sample_weight)
+    call forest_classifier_fit(self,x,y,sample_weight,random_state=random_state)
   end subroutine
-  subroutine extra_classifier_fit_multi(self,x,y,sample_weight)
+  subroutine extra_classifier_fit_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(extra_trees_classifier),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     if(.not.self%bootstrap_set_)self%bootstrap=.false.
     self%random_thresholds=.true.
-    call forest_classifier_fit_multi(self,x,y,sample_weight)
+    call forest_classifier_fit_multi(self,x,y,sample_weight,random_state=random_state)
   end subroutine
   subroutine forest_classifier_set_bootstrap(self,value)
     class(random_forest_classifier),intent(inout)::self
@@ -868,18 +891,20 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     call forest_fit_rng_cm(self,csc_from_csr(x),y,random_stream,sample_weight)
   end subroutine
-  subroutine forest_regressor_fit(self,x,y,sample_weight)
+  subroutine forest_regressor_fit(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(random_forest_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: sample_weight(:)
-    call forest_regressor_fit_body(self,x,y,sample_weight)
+    call forest_regressor_fit_body(self,x,y,sample_weight,random_stream=random_state)
   end subroutine
-  subroutine forest_regressor_fit_multi(self,x,y,sample_weight)
+  subroutine forest_regressor_fit_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(random_forest_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     call check_forest_training(x,size(y,1),self%criterion);call require(size(y,2)>0,'forest targets require at least one output')
-    call forest_regressor_fit_body(self,x,y(:,1),sample_weight,targets=y)
+    call forest_regressor_fit_body(self,x,y(:,1),sample_weight,targets=y,random_stream=random_state)
   end subroutine
   subroutine forest_regressor_fit_body(self,x,y,sample_weight,targets,sparse_design,random_stream)
     class(random_forest_regressor),intent(inout)::self
@@ -896,7 +921,7 @@ contains
     type(legacy_random_state)::draws
     real(dp) :: w(size(y)),tree_weights(size(y)),normalizer
     real(dp),allocatable::oob(:,:),prediction(:,:),query(:,:)
-    integer,allocatable::unsampled(:)
+    integer,allocatable::unsampled(:),forest_seeds(:)
     integer :: i,j,k,n,p,seed,ns,nontrivial,at,counts(size(y)),q,features
     if(.not.present(sparse_design))call check_forest_training(x,size(y),self%criterion)
     call check_x(reshape(y,[size(y),1]))
@@ -959,6 +984,12 @@ contains
     else
       call local_seeds%seed(self%random_state);seeds=>local_seeds
     end if
+    allocate(forest_seeds(self%n_estimators))
+    if(.not.present(random_stream).or.self%n_estimators>old)then
+      do i=1,self%n_estimators
+        forest_seeds(i)=seeds%integer_index(2147483647)-1
+      end do
+    end if
     if(old==0)then
       if(allocated(self%estimators_))deallocate(self%estimators_)
       allocate(self%estimators_(self%n_estimators))
@@ -972,7 +1003,7 @@ contains
       if(present(random_stream).and.old==self%n_estimators)then
         seed=self%estimators_(i)%random_state
       else
-        seed=seeds%integer_index(2147483647)-1
+        seed=forest_seeds(i)
       end if
       if(i>old)then
       tree_weights=w
@@ -1064,21 +1095,23 @@ contains
       end if
     end if
   end subroutine
-  subroutine extra_regressor_fit(self,x,y,sample_weight)
+  subroutine extra_regressor_fit(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(extra_trees_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: sample_weight(:)
     if(.not.self%bootstrap_set_)self%bootstrap=.false.
     self%random_thresholds=.true.
-    call forest_regressor_fit(self,x,y,sample_weight)
+    call forest_regressor_fit(self,x,y,sample_weight,random_state=random_state)
   end subroutine
-  subroutine extra_regressor_fit_multi(self,x,y,sample_weight)
+  subroutine extra_regressor_fit_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(extra_trees_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     if(.not.self%bootstrap_set_)self%bootstrap=.false.
     self%random_thresholds=.true.
-    call forest_regressor_fit_multi(self,x,y,sample_weight)
+    call forest_regressor_fit_multi(self,x,y,sample_weight,random_state=random_state)
   end subroutine
   subroutine forest_regressor_set_bootstrap(self,value)
     class(random_forest_regressor),intent(inout)::self
@@ -1487,7 +1520,8 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     value=r2_score(y,self%predict_multi(x),sample_weight=sample_weight)
   end function
-  subroutine forest_classifier_fit_csc_multi(self,x,y,sample_weight)
+  subroutine forest_classifier_fit_csc_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(random_forest_classifier),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
@@ -1501,30 +1535,34 @@ contains
       if(.not.self%bootstrap_set_)self%bootstrap=.false.
       self%random_thresholds=.true.
     end select
-    call forest_classifier_fit_body(self,dummy,y,sample_weight,sparse_design=design)
+    call forest_classifier_fit_body(self,dummy,y,sample_weight,sparse_design=design,random_stream=random_state)
   end subroutine
-  subroutine forest_classifier_fit_csc_single(self,x,y,sample_weight)
+  subroutine forest_classifier_fit_csc_single(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(random_forest_classifier),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call forest_classifier_fit_csc_multi(self,x,reshape(y,[size(y),1]),sample_weight)
+    call forest_classifier_fit_csc_multi(self,x,reshape(y,[size(y),1]),sample_weight,random_state=random_state)
   end subroutine
-  subroutine forest_classifier_fit_csr_single(self,x,y,sample_weight)
+  subroutine forest_classifier_fit_csr_single(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(random_forest_classifier),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call forest_classifier_fit_csc_single(self,csc_from_csr(x),y,sample_weight)
+    call forest_classifier_fit_csc_single(self,csc_from_csr(x),y,sample_weight,random_state=random_state)
   end subroutine
-  subroutine forest_classifier_fit_csr_multi(self,x,y,sample_weight)
+  subroutine forest_classifier_fit_csr_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(random_forest_classifier),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call forest_classifier_fit_csc_multi(self,csc_from_csr(x),y,sample_weight)
+    call forest_classifier_fit_csc_multi(self,csc_from_csr(x),y,sample_weight,random_state=random_state)
   end subroutine
-  subroutine forest_regressor_fit_csc_multi(self,x,y,sample_weight)
+  subroutine forest_regressor_fit_csc_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(random_forest_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -1538,28 +1576,31 @@ contains
       if(.not.self%bootstrap_set_)self%bootstrap=.false.
       self%random_thresholds=.true.
     end select
-    call forest_regressor_fit_body(self,dummy,y(:,1),sample_weight,targets=y,sparse_design=design)
+    call forest_regressor_fit_body(self,dummy,y(:,1),sample_weight,targets=y,sparse_design=design,random_stream=random_state)
   end subroutine
-  subroutine forest_regressor_fit_csc_single(self,x,y,sample_weight)
+  subroutine forest_regressor_fit_csc_single(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(random_forest_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call forest_regressor_fit_csc_multi(self,x,reshape(y,[size(y),1]),sample_weight)
+    call forest_regressor_fit_csc_multi(self,x,reshape(y,[size(y),1]),sample_weight,random_state=random_state)
   end subroutine
-  subroutine forest_regressor_fit_csr_single(self,x,y,sample_weight)
+  subroutine forest_regressor_fit_csr_single(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(random_forest_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call forest_regressor_fit_csc_single(self,csc_from_csr(x),y,sample_weight)
+    call forest_regressor_fit_csc_single(self,csc_from_csr(x),y,sample_weight,random_state=random_state)
   end subroutine
-  subroutine forest_regressor_fit_csr_multi(self,x,y,sample_weight)
+  subroutine forest_regressor_fit_csr_multi(self,x,y,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(random_forest_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call forest_regressor_fit_csc_multi(self,csc_from_csr(x),y,sample_weight)
+    call forest_regressor_fit_csc_multi(self,csc_from_csr(x),y,sample_weight,random_state=random_state)
   end subroutine
 
 end module

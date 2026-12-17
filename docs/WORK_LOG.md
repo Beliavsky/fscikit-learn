@@ -29435,3 +29435,49 @@ are absent. Reports/logs remain; scratch files were not touched.
 Remaining limits: typed dense real64 inputs and existing parameter validation
 are retained; process-global None and n_jobs are unsupported. No algorithm was
 added, and full sklearn translation remains incomplete.
+
+
+### 2026-12-16 - Public forest borrowed fitting streams across all storage/targets
+
+Added optional legacy_random_state random_state arguments to public fit for
+RandomForestClassifier, ExtraTreesClassifier, RandomForestRegressor and
+ExtraTreesRegressor across dense/CSR/CSC and vector/matrix targets (24 public
+forms, implemented by 16 wrappers). Classifier core now borrows the caller RNG;
+regressor wrappers reuse its existing borrowed core. Both cores generate the
+full old-skip/new-tree seed batch before component fitting. Borrowed no-growth
+warm fits consume no seeds. Integer calls and six legacy regressor fit_with_rng
+hooks remain available, without retained stream references. Native MIT
+adapters retain sklearn BSD, NumPy RNG and tree numerical attribution.
+
+validation/results/forest_streams/report.json passed. Eleven checked native
+suites include all 24 public fit forms, cache/seed counters across cold/growing/
+no-growth calls, legacy-hook compatibility, sparse fits, OOB, missing values,
+fractional sampling, monotonic constraints and RANSAC. Actual sklearn 1.6.1
+oracle: 192 workflows / 1,152 fits / 66,000 groups. Each public form is exercised
+48 times. All 20,736 sampled RNG scalars match exactly, as do predictions,
+probabilities, OOB scores/predictions/counts, sampled indices, tree seeds,
+structure, thresholds, values and masses. Largest importance error
+1.7763568394002505e-15; impurity error 2.220446049250313e-16. The first validator
+run omitted +1 for Python sampled indices; only sample fields differed, and
+pre_index_fix_streams.json retains that evidence. Corrected the validator's
+index-base mapping without changing production or numerical tolerances.
+Retained warm oracles: classification 2,016 configurations / 504 sequences;
+regression 2,304 configurations / 576 sequences; no failures. Large successful
+retained arrays are compacted with lengths and SHA256 hashes. Eighteen reviewed
+fit implementations are hashed, with all other module code byte-equal after
+newline normalization against 2c73ff6e. All 27 evidence hashes verified after
+terminal success.
+
+Owned cleanup: compilation workspace removed, 467 files / 102,967,912 logical
+bytes; fourteen staged checked executables removed, 98,946,809 bytes; loose
+inputs/outputs removed, 100,957 bytes. Temporary build root and checked_binaries
+are absent. Reports/logs remain; scratch files were not touched.
+
+Next concrete fidelity gap: native classifier recompute_oob target guards run
+before seed generation, while installed sklearn ensemble/_forest.py lines
+511-527 checks unsupported OOB target types after collecting fitted trees.
+Consequently failed-fit RNG advancement for these guards is not yet aligned;
+it needs a focused ordering fix and rejected-fit RNG evidence. Warm-start
+shape restrictions, generic composition/search stream propagation, global None
+and parallel jobs also remain open. This addition extends existing estimators;
+full sklearn translation is not complete.

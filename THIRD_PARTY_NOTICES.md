@@ -6228,3 +6228,8 @@ and NumPy RNG/binomial notices remain; per-call native stream adapters are MIT.
 Borrowed estimate_bandwidth streams follow sklearn 1.6.1 cluster/_mean_shift.py
 and NumPy RandomState permutation semantics. Existing sklearn BSD and NumPy RNG
 notices remain; the native per-call stream adapter is an MIT contribution.
+
+Public RandomForest/ExtraTrees borrowed fit streams and pre-generated seed
+batches follow sklearn 1.6.1 ensemble/_forest.py and _base.py under the retained
+sklearn BSD notice. Native dense/CSR/CSC stream forwarding is an MIT contribution;
+existing NumPy RNG and tree numerical notices remain applicable.
