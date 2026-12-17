@@ -22,7 +22,7 @@ module sklearn_forest_core
   ! sklearn 1.6.1 ensemble/_forest.py: shared weighted component trees.
   type :: random_forest_classifier
     integer,allocatable::monotonic_cst(:)
-    integer :: n_estimators=100,max_depth=100,min_samples_leaf=1,min_samples_split=2
+    integer :: n_estimators=100,max_depth=unlimited_tree_depth,min_samples_leaf=1,min_samples_split=2
     integer :: max_features=0,random_state=0
     integer :: max_leaf_nodes=0
     integer :: max_samples=0,n_features_in_=0,n_classes_=0,n_outputs_=1
@@ -92,7 +92,7 @@ module sklearn_forest_core
   end type
   type :: random_forest_regressor
     integer,allocatable::monotonic_cst(:)
-    integer :: n_estimators=100,max_depth=100,min_samples_leaf=1,min_samples_split=2
+    integer :: n_estimators=100,max_depth=unlimited_tree_depth,min_samples_leaf=1,min_samples_split=2
     integer :: max_features=0,random_state=0
     integer :: max_leaf_nodes=0
     integer :: max_samples=0,n_features_in_=0,n_outputs_=1

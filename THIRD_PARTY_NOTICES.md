@@ -6252,3 +6252,10 @@ sklearn BSD terms. Native typed dense/CSR/CSC adapters are MIT contributions;
 NumPy RNG notices remain.
 Pruned-leaf missing-direction metadata follows tree/_tree.pyx _add_node and
 _build_pruned_tree; the same retained sklearn BSD terms apply.
+
+Unbounded CART/ExtraTree and forest depth defaults and typed None depth adapters
+follow sklearn 1.6.1 tree/_classes.py, ensemble/_forest.py and base.py under the
+retained sklearn BSD terms. Native integer sentinel/adapters are MIT contributions.
+Explicit work-stack tree growth and pruning reconstruction follow the
+DepthFirstTreeBuilder/_build_pruned_tree ordering in sklearn tree/_tree.pyx;
+splitter mathematics remain from the existing retained BSD translation.

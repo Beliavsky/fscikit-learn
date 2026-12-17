@@ -27783,3 +27783,45 @@ removed after validation; compact evidence reports remain.
 Positive-ccp pruning reconstruction clears the missing-direction flag on leaves,
 matching sklearn's newly allocated leaf metadata. Internal routing flags and
 prediction values are retained.
+
+
+### Unbounded CART/ExtraTree and forest depth defaults
+
+DecisionTreeClassifier/Regressor, ExtraTreeClassifier/Regressor,
+RandomForestClassifier/Regressor and ExtraTreesClassifier/Regressor now default
+to `unlimited_tree_depth`, exported by `sklearn_tree` and `sklearn`. On the
+supported native integer representation this is the same maximum 32-bit value
+that sklearn 1.6.1 uses internally for `max_depth=None`. The former implicit
+100-level cutoff is removed. Set `max_depth=100` explicitly to retain that limit.
+Other positive integer limits keep their existing behavior.
+
+```fortran
+use sklearn, only: decision_tree_regressor, unlimited_tree_depth
+use sklearn_parameter_space, only: parameter_set, param
+use sklearn_search_adapters, only: set_search_params
+type(decision_tree_regressor) :: tree
+type(parameter_set) :: settings
+tree%max_depth = unlimited_tree_depth
+allocate(settings%items(1))
+settings%items(1)%name = 'max_depth'
+settings%items(1)%value = param() ! typed None
+call set_search_params(tree, settings)
+```
+
+Typed `max_depth=None` resets the depth limit for all eight tree/forest variants,
+including their inherited search/clone adapters. The settings container retains
+the typed None value while the fitted native constructor uses the sentinel.
+Existing native `max_depth=0` leaf-only behavior remains an extension; sklearn
+requires a positive integer or None. AdaBoost, classic gradient boosting,
+RandomTreesEmbedding and histogram boosting retain their own constructor depth
+defaults and existing typed-search rules.
+
+Depth-first construction and positive-ccp reconstruction use explicit work
+stacks. Split calculations, feature-order/random-state progression, inherited
+constant-feature counts and left-before-right node numbering are retained.
+Best-first growth keeps its existing heap policy. No new estimator or criterion
+is introduced. Reproduce validation with
+`C:/Programs/Python313/python.exe validation/build_unlimited_depth.py` followed by
+`C:/Programs/Python313/python.exe validation/check_unlimited_depth.py`.
+The workflow removes owned compilation artifacts, staged binaries and loose
+comparison files after validation, retaining compact evidence reports.

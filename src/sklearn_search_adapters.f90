@@ -47,7 +47,7 @@ module sklearn_search_adapters
   use sklearn_sgd_clone, only: reset_sgd_fit
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb
   use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier,radius_neighbors_regressor
-  use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
+  use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor,unlimited_tree_depth
   use sklearn_ensemble, only: random_forest_classifier,random_forest_regressor, &
     gradient_boosting_classifier,gradient_boosting_regressor,reset_forest_fit
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,robust_scaler
@@ -928,7 +928,9 @@ contains
       case('max_leaf_nodes');model%max_leaf_nodes=value%as_integer()
       case('min_weight_fraction_leaf');model%min_weight_fraction_leaf=value%as_real()
       case('ccp_alpha');model%ccp_alpha=value%as_real()
-      case('max_depth');model%max_depth=value%as_integer()
+      case('max_depth')
+        model%max_depth=unlimited_tree_depth
+        if(value%kind/=5)model%max_depth=value%as_integer()
       case('min_samples_leaf')
         if(value%kind==1)then
           call model%set_min_samples_leaf(value%as_real())
@@ -958,7 +960,9 @@ contains
       case('min_weight_fraction_leaf');model%min_weight_fraction_leaf=value%as_real()
       case('ccp_alpha');model%ccp_alpha=value%as_real()
       case('criterion');model%criterion=value%as_text()
-      case('max_depth');model%max_depth=value%as_integer()
+      case('max_depth')
+        model%max_depth=unlimited_tree_depth
+        if(value%kind/=5)model%max_depth=value%as_integer()
       case('min_samples_leaf')
         if(value%kind==1)then
           call model%set_min_samples_leaf(value%as_real())
@@ -1054,7 +1058,9 @@ contains
         end if
       case('min_impurity_decrease');model%min_impurity_decrease=value%as_real()
       case('n_estimators');model%n_estimators=value%as_integer()
-      case('max_depth');model%max_depth=value%as_integer()
+      case('max_depth')
+        model%max_depth=unlimited_tree_depth
+        if(value%kind/=5)model%max_depth=value%as_integer()
       case('min_samples_leaf')
         if(value%kind==1)then
           call model%set_min_samples_leaf(value%as_real())
@@ -1093,7 +1099,9 @@ contains
         end if
       case('min_impurity_decrease');model%min_impurity_decrease=value%as_real()
       case('n_estimators');model%n_estimators=value%as_integer()
-      case('max_depth');model%max_depth=value%as_integer()
+      case('max_depth')
+        model%max_depth=unlimited_tree_depth
+        if(value%kind/=5)model%max_depth=value%as_integer()
       case('min_samples_leaf')
         if(value%kind==1)then
           call model%set_min_samples_leaf(value%as_real())

@@ -41,8 +41,10 @@ module sklearn_tree
     real(dp) :: weighted_n_samples=0,threshold=0,impurity=0,value=0
     real(dp), allocatable :: probability(:),values(:)
   end type
+  ! sklearn tree/_classes.py maps max_depth=None to np.iinfo(np.int32).max.
+  integer,parameter,public::unlimited_tree_depth=huge(0)
   type :: tree_storage
-    integer :: max_depth=100,min_samples_split=2,min_samples_leaf=1,max_features=0,max_leaf_nodes=0
+    integer :: max_depth=unlimited_tree_depth,min_samples_split=2,min_samples_leaf=1,max_features=0,max_leaf_nodes=0
     integer :: random_state=0,node_count_=0,n_features_in_=0,n_outputs_=1
     logical :: random_thresholds=.false.
     logical, private :: weighted_fit_=.false.
@@ -258,7 +260,7 @@ contains
   ! Weighted/randomized splitter follows sklearn 1.6.1 tree/_splitter.pyx and _criterion.pyx.
   subroutine build_weighted_tree(self,x,y,classes,criterion,w,max_features,targets,class_targets,class_offsets,random_stream,check_input,forest_input,expanded_class_weight,sparse_design)
     type :: frontier_record
-      integer :: node=0,first=0,last=0,pos=0,depth=0
+      integer :: node=0,first=0,last=0,pos=0,depth=0,known=0
       logical :: is_leaf=.true.
       real(dp) :: improvement=0,left_impurity=0,right_impurity=0
       real(dp) :: lower_bound=0,upper_bound=0,middle_value=0
@@ -433,7 +435,7 @@ contains
       end do
     end if
     if(self%max_leaf_nodes==0) then
-      root=grow(active,0,0,0._dp)
+      frontier_samples=active;call grow_depth_first()
     else
       frontier_samples=active;call grow_best_first()
     end if
@@ -1061,6 +1063,42 @@ contains
         end if
       end do
     end subroutine
+    subroutine grow_depth_first()
+      ! Source DepthFirstTreeBuilder uses an explicit work stack, not recursion.
+      type :: depth_record
+        integer :: first=0,last=0,depth=0,known=0,parent=0
+        logical :: is_left=.false.
+        real(dp) :: inherited=0,lower=0,upper=0
+      end type
+      type(depth_record),allocatable::stack(:)
+      type(depth_record)::current
+      type(frontier_record)::split
+      integer,allocatable::ids(:)
+      integer::used,node
+      real(dp)::left_low,left_high,right_low,right_high
+      allocate(stack(max(1,size(active))));used=1
+      stack(1)%first=1;stack(1)%last=size(active)
+      stack(1)%lower=ieee_value(0._dp,ieee_negative_inf);stack(1)%upper=ieee_value(0._dp,ieee_positive_inf)
+      do while(used>0)
+        current=stack(used);used=used-1
+        ids=frontier_samples(current%first:current%last)
+        node=grow(ids,current%depth,current%known,current%inherited,split,current%first,current%lower,current%upper)
+        if(current%parent>0)then
+          if(current%is_left)then
+            self%nodes_(current%parent)%left=node
+          else
+            self%nodes_(current%parent)%right=node
+          end if
+        end if
+        if(split%is_leaf)cycle
+        call child_bounds(self%nodes_(node)%feature,split%lower_bound,split%upper_bound, &
+          split%middle_value,left_low,left_high,right_low,right_high)
+        used=used+1
+        stack(used)=depth_record(split%pos,split%last,split%depth+1,split%known,node,.false.,split%right_impurity,right_low,right_high)
+        used=used+1
+        stack(used)=depth_record(split%first,split%pos-1,split%depth+1,split%known,node,.true.,split%left_impurity,left_low,left_high)
+      end do
+    end subroutine
     subroutine grow_best_first()
       type(frontier_record), allocatable :: heap(:)
       type(frontier_record) :: current,left_record,right_record
@@ -1519,7 +1557,7 @@ contains
         frontier_samples(range_start:range_start+n-1)=work
         record%is_leaf=.false.;record%pos=range_start+best_pos
         record%improvement=improvement;record%left_impurity=best_left;record%right_impurity=best_right
-        record%middle_value=middle
+        record%middle_value=middle;record%known=nconstant
         return
       end if
       if(work_splitter) then
@@ -1840,28 +1878,36 @@ contains
     class(tree_storage), intent(inout) :: self
     type(tree_pruning_path) :: path
     type(tree_node), allocatable :: original(:)
-    logical, allocatable :: leaves(:)
-    integer :: root
+    logical, allocatable :: leaves(:),is_left(:)
+    integer,allocatable::old_stack(:),parent_stack(:),depth_stack(:)
+    integer::used,old,parent,depth,node
+    logical::left_child
     call pruning_mask(self,leaves,path,self%ccp_alpha)
     call move_alloc(self%nodes_,original)
     allocate(self%nodes_(2*count(leaves)-1));self%node_count_=0
-    root=copy_branch(1,0)
-  contains
-    recursive integer function copy_branch(old,depth) result(node)
-      integer, intent(in) :: old,depth
-      integer :: left,right
+    allocate(old_stack(size(original)),parent_stack(size(original)),depth_stack(size(original)),is_left(size(original)))
+    used=1;old_stack(1)=1;parent_stack(1)=0;depth_stack(1)=0;is_left(1)=.false.
+    do while(used>0)
+      old=old_stack(used);parent=parent_stack(used);depth=depth_stack(used);left_child=is_left(used);used=used-1
       self%node_count_=self%node_count_+1;node=self%node_count_
       self%nodes_(node)=original(old);self%nodes_(node)%depth=depth
+      if(parent>0)then
+        if(left_child)then
+          self%nodes_(parent)%left=node
+        else
+          self%nodes_(parent)%right=node
+        end if
+      end if
       if(leaves(old)) then
         self%nodes_(node)%left=0;self%nodes_(node)%right=0
         self%nodes_(node)%feature=0;self%nodes_(node)%threshold=0
         ! Source _add_node leaves retain zero-initialized missing-direction metadata.
         self%nodes_(node)%missing_go_left=.false.
       else
-        left=copy_branch(original(old)%left,depth+1);right=copy_branch(original(old)%right,depth+1)
-        self%nodes_(node)%left=left;self%nodes_(node)%right=right
+        used=used+1;old_stack(used)=original(old)%right;parent_stack(used)=node;depth_stack(used)=depth+1;is_left(used)=.false.
+        used=used+1;old_stack(used)=original(old)%left;parent_stack(used)=node;depth_stack(used)=depth+1;is_left(used)=.true.
       end if
-    end function
+    end do
   end subroutine
   function classifier_pruning_path(self,x,y,sample_weight,random_state) result(path)
     type(legacy_random_state),optional,intent(in)::random_state

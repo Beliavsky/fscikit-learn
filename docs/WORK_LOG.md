@@ -29733,3 +29733,68 @@ workspaces (103,317,995 and 103,322,142 bytes) and 34 executables (152,318,998
 and 152,321,558 bytes). All targets were canonically checked for ownership and
 reparse points; executable hashes were verified. Total removed generated
 logical bytes: 769,801,447, about 770 MB. Compact reports remain.
+
+
+### 2026-12-16 - Unbounded tree/forest defaults and iterative traversal
+
+Found three shared type declarations defaulting max_depth to 100, unlike
+sklearn 1.6.1 tree/_classes.py's max_depth=None -> np.iinfo(np.int32).max rule.
+Added exported unlimited_tree_depth and applied it to TreeStorage and the two
+forest base types, covering all eight CART/ExtraTree/RandomForest/ExtraTrees
+classifier/regressor variants. Four inherited typed-search branches now accept
+param() None for max_depth, resetting finite limits to the sentinel. Explicit
+positive limits retain their behavior. Updated the Bagging validation driver's
+unrestricted ExtraTree cases and the warm-start test's retained-default check.
+Other AdaBoost/gradient/histogram/embedding depth defaults remain unchanged.
+Native zero depth remains the pre-existing, identified leaf-only extension.
+
+Replaced recursive depth-first construction with an explicit pending-node
+stack over one partitioned sample buffer. Frames retain known-constant counts,
+inherited impurity, parent/side links and monotonic bounds. Left children are
+processed before right children, preserving node numbering, feature permutation
+and RNG progression. The existing grow function's splitter mathematics remain
+unchanged except recording its already computed nconstant in the split record.
+Best-first's heap policy remains unchanged. Positive-ccp reconstruction now also
+uses an explicit stack, retaining the leaf missing-direction correction from
+597c6230. The public fitting/pruning wrapper and legacy RNG contracts remain.
+
+A diagnostic-driver field typo (forest n_estimators_ instead of fitted array
+size) was corrected after the library compiled. Reused the same owned fpm
+workspace to finish compilation and checks rather than creating another build.
+Final fresh checked consumer passed fifteen native suites, including all eight
+default/None search adapters, clone preservation, depth-256 fits, warm starts,
+joint/sparse/missing/monotonic/pruned trees, controller hooks and AdaBoost.
+
+Actual Source oracle passed 576 configurations / 14,112 groups with every
+compared field exact, including complete trees, training/query predictions,
+thresholds/values/impurities/masses/importances, application paths and depth
+control metadata. Covers dense/CSR/CSC vector/one-column/joint targets, default
+and typed-None depth, explicit 100/7 limits, seeds 0/42, zero sample weights,
+positive-ccp reconstruction and geometrically separated feature blocks.
+All eight types have 36 unbounded configurations deeper than 100. Source-only
+preflight observed depths up to 256 for CART/random forests and 199 for extra
+forests. A separate 2,049-row classifier/regressor stress process reaches depth
+2,048 / 4,097 nodes with exact predictions and positive-ccp reconstruction;
+matching sklearn reference trees also reach those sizes. Peak working set is
+14,192,640 bytes, below the 128 MiB gate.
+
+Retained tree streams: 228 workflows / 912 fits / 912 pruning paths / 25,896
+groups and 108 paired target rejections, with all 16,416 RNG observations exact.
+Retained joint trees: 736 configurations, zero failures. Retained pruning:
+2,682 fixtures / 53,640 groups / 24 diagnostics, retaining the existing 312
+nonfinite Source observations. AdaBoost streams: 288 workflows / 1,152 fits /
+43,962 groups and all 20,736 exact RNG values. Audit normalizes the default,
+work-stack, pruning-copy and typed-adapter edits against 597c6230, verifies the
+grow mathematics and all unrelated code unchanged, and records reviewed hashes.
+No estimator name was added; remaining API/typing/composition/global-None and
+other gaps still prevent claiming the full sklearn translation complete.
+
+Evidence: validation/results/unlimited_depth/report.json, depth.json,
+memory.json, streams.json, joint.json, pruning.json and adaboost.json. Input,
+helper/compiler/native/Source/data hashes retained. Cleanup verified ownership,
+canonical paths, no reparse points and executable hashes. Removed the owned
+Temp workspace (503 files / 103,112,849 logical bytes), 20 staged executables
+(223,154,087 bytes), and 2,944,437 bytes of loose data/stdout/stderr files.
+Total removed generated logical bytes: 329,211,373, about 329 MB. Compact reports
+remain. API bytes were appended and coverage history preserved; this log was
+appended only.

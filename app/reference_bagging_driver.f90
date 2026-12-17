@@ -59,7 +59,7 @@ program reference_bagging_driver
     case(5)
       allocate(base,source=rc)
     case(6)
-      ec%max_depth=100; allocate(base,source=ec)
+      ec%max_depth=unlimited_tree_depth; allocate(base,source=ec)
     end select
   else
     select case(code)
@@ -76,7 +76,7 @@ program reference_bagging_driver
     case(5)
       allocate(base,source=en)
     case(6)
-      er%max_depth=100; allocate(base,source=er)
+      er%max_depth=unlimited_tree_depth; allocate(base,source=er)
     end select
   end if
   clf%n_estimators=bcount; clf%random_state=seed; clf%oob_score=oob==1

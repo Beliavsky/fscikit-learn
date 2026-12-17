@@ -1,7 +1,7 @@
 program test_forest_warm_start
  use sklearn_common,only:dp,require
  use sklearn_ensemble,only:random_forest_regressor,extra_trees_regressor,random_forest_classifier,extra_trees_classifier
- use sklearn_tree,only:tree_probability
+ use sklearn_tree,only:tree_probability,unlimited_tree_depth
  implicit none
  type(random_forest_regressor)::reg,cold
  type(extra_trees_regressor)::extra,extra_cold
@@ -53,7 +53,7 @@ program test_forest_warm_start
    'warm classification OOB probabilities use entire ensemble')
  end do
  cls%criterion='entropy';cls%max_depth=1;cls%n_estimators=7;call cls%fit(x,labels,w)
- call require(cls%estimators_(1)%criterion=='gini'.and.cls%estimators_(1)%max_depth==100,'old tree settings are retained')
+ call require(cls%estimators_(1)%criterion=='gini'.and.cls%estimators_(1)%max_depth==unlimited_tree_depth,'old tree settings are retained')
  call require(cls%estimators_(7)%criterion=='entropy'.and.cls%estimators_(7)%max_depth==1,'new trees use updated controls')
  ec%warm_start=.true.;ec%random_state=42;ec%n_estimators=2;call ec%fit(x,labels)
  ec%n_estimators=6;call ec%fit(x,labels)
