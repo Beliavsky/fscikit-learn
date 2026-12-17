@@ -28043,3 +28043,37 @@ streams in search, arbitrary estimator fit-parameter routing (such as
 coef_init/offset_init), metadata routing, dataframe semantics, or recoverable
 fit exceptions. Direct native SGDOneClassSVM initializer/partial_fit methods
 remain available through their existing interfaces.
+
+
+### OneClassSVM pipeline and model-selection adapters (2026-12-17)
+
+`one_class_svm` can be the final model in dense/CSR pipelines, including
+nested pipelines. Fit, fit_predict, ignored valid targets and final-estimator
+sample weights delegate to the existing native LIBSVM implementation. Predict
+returns real -1/+1 labels through the common pipeline interface; predict_class
+returns integer labels. Decision_function returns one column; score_samples
+runs after preceding preprocessing. Outlier capabilities do not imply
+classifier metadata, a default score, predict_proba, or transform.
+
+Explicit callback, accuracy (-1/+1 targets), ROC AUC and average-precision
+search scoring are supported through the shared outlier response/cache path.
+Precomputed kernels are tagged as pairwise search inputs, so cross-validation
+slices train-by-train and test-by-train Gram matrices, including one-step and
+nested pipelines whose first estimator exposes the pairwise tag. A preceding
+ordinary feature scaler does not advertise a precomputed-input tag.
+
+Typed parameter setting covers nu, tol, max_iter, kernel, gamma, degree, coef0
+and shrinking at root and nested names. Gamma accepts scale/auto strings or
+numeric values; string assignment clears an earlier numeric override. Native
+callable kernels use kernel='callable' with existing dense/sparse callback
+procedure pointers; clone retains those pointers while discarding all fitted
+kernel snapshots, support vectors, dual state, training storage and counters.
+Callback procedure lifetime remains the caller's responsibility.
+
+The native kernel-model n_features_in_ field is retained for callable kernels,
+where sklearn does not publish this attribute. Cache_size/verbose constructor
+controls, arbitrary callable assignment through parameter_value, metadata
+routing, dataframe semantics and recoverable fit exceptions are outside this
+addition. The existing direct solver restriction 0 < nu < 1 remains; the
+sklearn nu=1 endpoint is still a gap. Sparse precomputed input remains rejected
+as in sklearn. No new numerical solver changes are included here.

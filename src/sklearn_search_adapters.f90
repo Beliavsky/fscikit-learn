@@ -73,6 +73,7 @@ module sklearn_search_adapters
   use sklearn_quantile_transform,only:quantile_transformer
   use sklearn_function_transformer,only:function_transformer
   use sklearn_nu_classification,only:reset_nu_svc_fit
+  use sklearn_kernel_svm,only:one_class_svm
   use sklearn_svm, only: svc,linear_svc,nu_svc,reset_svc_fit,svr,nu_svr,linear_svr
   use sklearn_kernel_ridge,only:kernel_ridge
   use sklearn_gaussian_process,only:gaussian_process_regressor
@@ -111,6 +112,7 @@ contains
     type is(radius_neighbors_transformer);pairwise=model%bridge_pairwise()
     type is(svr);pairwise=model%kernel=='precomputed'
     type is(nu_svr);pairwise=model%kernel=='precomputed'
+    type is(one_class_svm);pairwise=model%kernel=='precomputed'
     type is(svc);pairwise=model%kernel=='precomputed'
     type is(nu_svc);pairwise=model%kernel=='precomputed'
     type is(kernel_ridge);pairwise=model%kernel=='precomputed'

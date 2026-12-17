@@ -1,9 +1,10 @@
-! sklearn 1.6.1 IsolationForest, SGDOneClassSVM and composition contracts (BSD).
+! sklearn 1.6.1 IsolationForest, SGDOneClassSVM, OneClassSVM and composition contracts (BSD).
 ! Typed outlier capabilities, owned storage and clone adapters are MIT.
 module sklearn_outlier_bridge
  use sklearn_common,only:dp,require
  use sklearn_isolation_forest,only:isolation_forest
  use sklearn_sgd_one_class,only:sgd_one_class_svm
+ use sklearn_kernel_svm,only:one_class_svm
  use sklearn_transformer_protocol,only:dense_transformer
  use sklearn_feature_storage,only:composition_matrix
  use sklearn_parameter_space,only:parameter_value
@@ -18,6 +19,7 @@ contains
   select type(model)
   type is(isolation_forest);ok=.true.
   type is(sgd_one_class_svm);ok=.true.
+  type is(one_class_svm);ok=.true.
   end select
  end function
  recursive logical function outlier_supported(model)result(ok)
@@ -49,6 +51,21 @@ contains
     end if
    end if
   type is(sgd_one_class_svm)
+   if(allocated(x%dense))then
+    if(present(labels))then
+     labels=model%fit_predict(x%dense,sample_weight)
+    else
+     call model%fit(x%dense,sample_weight)
+    end if
+   else
+    call require(allocated(x%sparse),'outlier bridge input is unallocated')
+    if(present(labels))then
+     labels=model%fit_predict(x%sparse,sample_weight)
+    else
+     call model%fit(x%sparse,sample_weight)
+    end if
+   end if
+  type is(one_class_svm)
    if(allocated(x%dense))then
     if(present(labels))then
      labels=model%fit_predict(x%dense,sample_weight)
@@ -106,6 +123,23 @@ contains
     case default;call require(.false.,'outlier estimator has no requested response')
     end select
    end if
+  type is(one_class_svm)
+   if(allocated(x%dense))then
+    select case(method)
+    case('predict');values=real(model%predict(x%dense),dp)
+    case('decision_function');values=model%decision_function(x%dense)
+    case('score_samples');values=model%score_samples(x%dense)
+    case default;call require(.false.,'outlier estimator has no requested response')
+    end select
+   else
+    call require(allocated(x%sparse),'outlier bridge input is unallocated')
+    select case(method)
+    case('predict');values=real(model%predict(x%sparse),dp)
+    case('decision_function');values=model%decision_function(x%sparse)
+    case('score_samples');values=model%score_samples(x%sparse)
+    case default;call require(.false.,'outlier estimator has no requested response')
+    end select
+   end if
   class default;call require(.false.,'unsupported outlier estimator')
   end select
  end function
@@ -113,6 +147,7 @@ contains
   class(*),intent(inout)::model
   logical,intent(out)::handled
   type(sgd_one_class_svm)::fresh
+  type(one_class_svm)::kernel_fresh
   handled=.true.
   select type(model)
   type is(isolation_forest)
@@ -129,6 +164,14 @@ contains
    fresh%learning_rate=model%learning_rate;fresh%fit_intercept=model%fit_intercept
    fresh%shuffle=model%shuffle;fresh%warm_start=model%warm_start
    model=fresh
+  type is(one_class_svm)
+   kernel_fresh%kernel=model%kernel;kernel_fresh%gamma_rule=model%gamma_rule
+   kernel_fresh%gamma=model%gamma;kernel_fresh%coef0=model%coef0
+   kernel_fresh%tol=model%tol;kernel_fresh%degree=model%degree;kernel_fresh%max_iter=model%max_iter
+   kernel_fresh%nu=model%nu;kernel_fresh%shrinking=model%shrinking
+   kernel_fresh%kernel_function=>model%kernel_function
+   kernel_fresh%sparse_kernel_function=>model%sparse_kernel_function
+   model=kernel_fresh
   class default;handled=.false.
   end select
  end subroutine
@@ -189,6 +232,23 @@ contains
      model%average=merge(1,0,value%as_logical())
     else
      model%average=value%as_integer()
+    end if
+   case default;handled=.false.
+   end select
+  type is(one_class_svm)
+   select case(name)
+   case('nu');model%nu=value%as_real()
+   case('tol');model%tol=value%as_real()
+   case('max_iter');model%max_iter=value%as_integer()
+   case('kernel');model%kernel=value%as_text()
+   case('degree');model%degree=value%as_integer()
+   case('coef0');model%coef0=value%as_real()
+   case('shrinking');model%shrinking=value%as_logical()
+   case('gamma')
+    if(value%kind==4)then
+     model%gamma_rule=value%as_text();model%gamma=-1
+    else
+     model%gamma=value%as_real()
     end if
    case default;handled=.false.
    end select

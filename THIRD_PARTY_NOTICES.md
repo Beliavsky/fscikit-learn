@@ -6290,3 +6290,9 @@ SGDOneClassSVM pipeline/search adapters follow the scikit-learn 1.6.1
 `model_selection/_search.py`, and `metrics/_scorer.py` contracts.
 The upstream BSD-3-Clause notice is retained in `LICENSES/scikit-learn-COPYING`;
 typed Fortran composition, reset, and parameter adapters are MIT contributions.
+
+OneClassSVM pipeline/search adapters follow scikit-learn 1.6.1
+`svm/_classes.py`, `svm/_base.py`, `base.py`, `pipeline.py`,
+`model_selection/_search.py` and `metrics/_scorer.py`. Upstream sklearn
+BSD-3-Clause and LIBSVM notices remain in LICENSES. Typed Fortran composition
+and parameter/reset adapters are MIT contributions.
