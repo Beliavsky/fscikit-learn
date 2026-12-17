@@ -28074,6 +28074,26 @@ The native kernel-model n_features_in_ field is retained for callable kernels,
 where sklearn does not publish this attribute. Cache_size/verbose constructor
 controls, arbitrary callable assignment through parameter_value, metadata
 routing, dataframe semantics and recoverable fit exceptions are outside this
-addition. The existing direct solver restriction 0 < nu < 1 remains; the
-sklearn nu=1 endpoint is still a gap. Sparse precomputed input remains rejected
+addition. OneClassSVM accepts the inclusive range 0 < nu <= 1. At nu=1,
+fits whose threshold is unbounded are rejected, matching sklearn
+non-finite-intercept failures; finite weighted endpoint fits are supported. Sparse precomputed input remains rejected
 as in sklearn. No new numerical solver changes are included here.
+
+
+### OneClassSVM inclusive nu endpoint (2026-12-17)
+
+Both dense and CSR fit/fit_predict now accept the sklearn parameter interval
+0 < nu <= 1, including through existing pipeline/search adapters. The solver
+and its initialization are unchanged. The endpoint is not a guarantee of a
+successful fit: exactly saturated capacities can leave an unbounded threshold,
+which the existing native guard rejects instead of publishing a non-finite
+intercept. Sklearn also rejects these models after fitting. Some decimal
+weight patterns leave a finite free coefficient through floating-point
+initialization and fit successfully; those cases now reach the native solver.
+
+The native failure uses require/error stop rather than a recoverable Python
+ValueError. Validation covers accepted and rejected endpoint fits, the adjacent
+float below one, zero-weight removal, ordinary/precomputed kernels, dense/CSR
+layouts, shrinking, and capped iterations. The reference inputs are checked to
+exhaust initialization within their allocated rows; no undefined out-of-bounds
+Source initializer behavior is used as an oracle.
