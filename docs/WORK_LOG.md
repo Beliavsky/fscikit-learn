@@ -30198,3 +30198,45 @@ reports remain. Both task Temp prefixes are confirmed absent. Scratch
 files were untouched. API/coverage notes identify integer/default-None,
 dense real64 vector-target, parallel/search/metadata/exception and other
 compiler/backend limits. No new estimator name, no push, goal remains active.
+
+
+## 2026-12-17 - TheilSen constructor search and fresh cloning
+
+Continued from 5bf3bc50. Added the MIT sklearn_theil_search adapter for the six
+existing native constructor controls, including typed n_subsamples=None and
+positive-explicit-integer validation. Added constructor-only resets to generic
+composition, root/nested search, matrix-regressor reset and iterative-imputer
+cloning. All inherited learned arrays/metadata as well as TheilSen fitted state
+are discarded while constructor values survive. No numerical kernel changed.
+Retained sklearn BSD notices and source references remain in place.
+
+The first fresh checked consumer compiled but the new clone test failed: the
+imputer-estimator delegation bypass cleared coefficients without clearing
+TheilSen subsets. Saved package_initial_clone_failure.json and
+initial_clone_failure.log, fixed the shared imputer clone path, and resumed
+that owned workspace. Final seven suites passed: TheilSen search/clone, direct
+TheilSen, CV clone, supervised Pipeline, search, GELSS IEEE and private norm.
+
+Actual pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 on Python 3.13.3:
+432 searches, 2,592 CV fits, 432 refits, 19,008 scalar fields; 216 configurations
+also use prefitted prototypes. All six controls, n_subsamples=None, three
+feature counts, two seeds, both intercept choices, bare/scaled/nested
+Pipelines, default R2 and negative MSE are covered. Candidate ranks, best
+indices, fitted iteration/feature/subsample/population metadata and selected
+constructor values match exactly. Maximum continuous absolute difference is
+4.263256414560601e-14. No tolerance was relaxed (rtol=atol=2e-7). All six actual
+Source/native rejection checks and 123 retained direct groups passed.
+
+check_theil_search.py reconstructs the four integration diffs against 5bf3bc50
+and verifies fitting/sampling/solver/median/prediction kernels unchanged. Source,
+binary and validator hashes remained frozen throughout comparisons. Generated
+workspace, nine hash-verified executables and owned loose data were removed;
+recorded cleanup 360,983,958 logical bytes. No task-prefixed Temp directories
+remain. Ignored validation reports and the initial failure diagnosis are kept.
+
+Documented limits: dense vector targets, integer-only population caps/stored
+seeds, no generic search RNG None/borrowed routing, n_jobs/verbose/copy_X,
+dataframe/metadata, universal validation-order or recoverable-error parity.
+No estimator name was added. Root license remains MIT; no push. Full sklearn
+translation is still incomplete and the active goal is unchanged. Scratch
+files are untouched. Only owned source/test/driver/validator/docs are staged.

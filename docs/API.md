@@ -28364,3 +28364,42 @@ subset indices, integer RNG observations and fitted iteration metadata.
 Maximum continuous difference was 5.33e-15 on the pinned toolchain. This
 final implementation supersedes the earlier compiler-RNG and Jacobi-solver
 notes; arbitrary compiler/backend bitwise equivalence is not claimed.
+
+
+## TheilSen constructor search and cloning (2026-12-17)
+
+`theil_sen_regressor` now accepts typed root and nested search parameters
+`fit_intercept` (logical), `n_subsamples` (positive integer or `param()` for
+None/automatic), `max_subpopulation` (integer), `max_iter` (integer), `tol`
+(real or integer), and `random_state` (integer). Nested Pipeline names such as
+`model__n_subsamples` and `inner__model__tol` use the same adapter. The shared
+matrix parameter setter delegates to this path, without adding matrix-target
+fitting. Explicit integer zero is rejected by the search setter; the existing
+direct native field value zero remains the documented automatic sentinel.
+
+`clone_model`, search cloning, matrix-regressor clone reset and the shared
+iterative-imputer clone adapter reconstruct TheilSen from these six controls.
+Coefficients, intercept, sampled subsets, iteration/population/breakdown state,
+feature/target metadata, flags and inherited linear solver arrays are cleared.
+The source estimator remains fitted and unchanged. Cloning a nested Pipeline
+also clears learned TheilSen state. Existing FrozenEstimator semantics are not
+changed. Numerical fitting/sampling/median/solver/prediction code is unchanged.
+
+Seven checked suites pass. The actual sklearn 1.6.1 oracle covers 432 searches,
+2,592 CV fits, 432 refits and 19,008 compared scalar fields: all six controls,
+three feature counts, bare/scaled/nested Pipelines, fresh and prefitted
+prototypes, intercept choices, integer seeds, default R2 and negative MSE.
+Candidate ranks, best indices, iteration counts and fitted/constructor metadata
+match exactly. Continuous results pass the retained rtol=atol=2e-7 bounds with
+maximum absolute difference 4.263256414560601e-14. Six matching rejection cases
+and 123 retained direct comparison groups also pass. Reproduce with
+`C:/Programs/Python313/python.exe validation/build_theil_search.py`, then
+`C:/Programs/Python313/python.exe validation/check_theil_search.py`; the checker
+removes the hash-verified executables after comparison. Reports are in
+`validation/results/theil_search/`.
+
+Limits remain: dense vector-target fitting, integer-only population caps and
+stored seeds, no global None/borrowed random-state propagation through generic
+search, no n_jobs/verbose/copy_X controls, dataframe/metadata routing or
+recoverable errors. Native scalar defaults/sentinels remain identified
+adaptations; no new sklearn estimator name or non-sklearn algorithm is added.

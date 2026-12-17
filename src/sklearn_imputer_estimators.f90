@@ -1,6 +1,7 @@
 ! sklearn 1.6.1 IterativeImputer estimator fit/predict/clone contracts.
 ! Original MIT native dispatch; underlying estimator BSD notices are retained.
 module sklearn_imputer_estimators
+ use sklearn_theil_search,only:reset_theil_fit
  use sklearn_knn_search,only:reset_knn_fit
  use sklearn_radius_search,only:reset_radius_fit
  use sklearn_linear_model,only:reset_ransac_fit
@@ -39,8 +40,10 @@ contains
  recursive subroutine clone_imputer_estimator(prototype,model)
   class(*),intent(in)::prototype
   class(*),allocatable,intent(out)::model
+  logical::handled
   call require(imputer_estimator_supported(prototype),'IterativeImputer unsupported base estimator')
   allocate(model,source=prototype)
+  call reset_theil_fit(model,handled);if(handled)return
   call reset_ransac_fit(model)
   call reset_bagging_fit(model)
   call reset_sgd_fit(model);call reset_svm_regression_clone(model)

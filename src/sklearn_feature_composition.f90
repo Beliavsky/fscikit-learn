@@ -1,6 +1,7 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
+  use sklearn_theil_search,only:reset_theil_fit
   use sklearn_dummy_search,only:reset_dummy_fit,set_dummy_parameter
   use sklearn_covariance_bridge
   use sklearn_outlier_bridge,only:outlier_leaf,outlier_method_supported,outlier_response,reset_outlier
@@ -243,6 +244,7 @@ contains
     call reset_knn_fit(model,handled);if(handled)return
     call reset_imputer_fit(model,handled);if(handled)return
     call reset_dummy_fit(model,handled);if(handled)return
+    call reset_theil_fit(model,handled);if(handled)return
     call reset_covariance(model,handled);if(handled)return
     call reset_outlier(model,handled);if(handled)return
     call reset_embedding(model,handled);if(handled)return
