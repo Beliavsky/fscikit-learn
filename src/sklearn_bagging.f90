@@ -345,12 +345,13 @@ contains
     end select
   end subroutine
 
-  subroutine controls(self,n,p,m,nf,old)
+  subroutine controls(self,n,p,m,nf,old,random_state)
+    type(legacy_random_state),optional,intent(in)::random_state
     class(bagging_storage), intent(in) :: self
     integer, intent(in) :: n,p
     integer, intent(out) :: m,nf,old
     call require(self%n_estimators>0,'bagging n_estimators must be positive')
-    call require(self%random_state>=0,'bagging random_state must be nonnegative')
+    if(.not.present(random_state))call require(self%random_state>=0,'bagging random_state must be nonnegative')
     call require(self%max_samples>=0.and.self%max_features>=0,'bagging sampling counts must be nonnegative')
     call require(ieee_is_finite(self%max_samples_fraction).and.ieee_is_finite(self%max_features_fraction), &
       'bagging sampling fractions must be finite')
@@ -374,7 +375,7 @@ contains
     end if
   end subroutine
 
-  subroutine fit_members(self,x,yr,yc,estimator,sample_weight,sparse_design,yr_matrix)
+  subroutine fit_members(self,x,yr,yc,estimator,sample_weight,sparse_design,yr_matrix,random_state)
     class(bagging_storage), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),yr(:)
     integer, intent(in) :: yc(:)
@@ -390,11 +391,14 @@ contains
     integer, allocatable :: seeds(:)
     real(dp), allocatable :: w(:),current(:),design(:,:)
     class(*),allocatable::configured_estimator
-    type(legacy_random_state) :: rng,draw_rng
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(legacy_random_state),target::local_rng
+    type(legacy_random_state),pointer::rng
+    type(legacy_random_state)::draw_rng
     integer :: n,p,m,nf,old,b,i,seed
     logical :: classifier,weighted
     n=max(size(yr),size(yc));p=size(x,2);classifier=size(yc)>0
-    call controls(self,n,p,m,nf,old)
+    call controls(self,n,p,m,nf,old,random_state)
     if(present(estimator))then
       ! The legacy explicit base is a per-fit override, not a constructor edit.
       ! Copy before replacing ESTIMATOR_, which an actual argument may reference.
@@ -417,22 +421,34 @@ contains
     if(present(sparse_design))call require(sparse_leaf_supported(self%estimator_,classifier),'bagging base has no native CSR fit bridge')
     weighted=consumes_weights(self%estimator_)
     allocate(w(n),current(n)); w=1
-    if(present(sample_weight)) then
+    if(present(sample_weight))then
       call require(size(sample_weight)==n,'bagging sample weight length mismatch')
       call require(all(ieee_is_finite(sample_weight)),'bagging sample weights must be finite')
-      call require(weighted,'bagging base has no native weighted fit'); w=sample_weight
+      w=sample_weight
     end if
     allocate(members(self%n_estimators),features(self%n_estimators),samples(self%n_estimators),seeds(self%n_estimators))
     if(old>0) then
       members(:old)=self%estimators_; features(:old)=self%estimators_features_
       samples(:old)=self%estimators_samples_; seeds(:old)=self%seeds_
     end if
-    call rng%seed(self%random_state)
-    do b=1,old
-      seed=rng%integer_index(2147483647)-1
-    end do
+    if(present(random_state))then
+      rng=>random_state
+    else
+      call local_rng%seed(self%random_state);rng=>local_rng
+    end if
+    if(self%n_estimators>old)then
+      do b=1,old
+        seed=rng%integer_index(2147483647)-1
+      end do
+      do b=old+1,self%n_estimators
+        seeds(b)=rng%integer_index(2147483647)-1
+      end do
+    end if
+    if(present(sample_weight).and.self%n_estimators>old)then
+      call require(weighted,'bagging base has no native weighted fit')
+    end if
     do b=old+1,self%n_estimators
-      seed=rng%integer_index(2147483647)-1; seeds(b)=seed
+      seed=seeds(b)
       allocate(members(b)%estimator,source=self%estimator_)
       call reset_bagging_base(members(b)%estimator)
       call seed_base(members(b)%estimator,seed)
@@ -504,7 +520,8 @@ contains
     self%max_samples_=m; self%max_features_=nf
   end subroutine
 
-  subroutine classifier_fit(self,x,y,estimator,sample_weight)
+  subroutine classifier_fit(self,x,y,estimator,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bagging_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
@@ -519,18 +536,19 @@ contains
     end if
     self%classes_=classes; self%n_classes_=size(classes)
     encoded=[(label_index(classes,y(i))-1,i=1,size(y))]
-    call fit_members(self,x,[real(dp)::],encoded,estimator,sample_weight)
+    call fit_members(self,x,[real(dp)::],encoded,estimator,sample_weight,random_state=random_state)
     if(allocated(self%oob_decision_function_)) deallocate(self%oob_decision_function_)
     if(self%oob_score) call classifier_oob(self,x,encoded)
   end subroutine
 
-  subroutine regressor_fit(self,x,y,estimator,sample_weight)
+  subroutine regressor_fit(self,x,y,estimator,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bagging_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     class(*), intent(in), optional :: estimator
     real(dp), intent(in), optional :: sample_weight(:)
     call check_xy(x,size(y)); call finite_x(reshape(y,[size(y),1]))
-    call fit_members(self,x,y,[integer::],estimator,sample_weight)
+    call fit_members(self,x,y,[integer::],estimator,sample_weight,random_state=random_state)
     self%n_outputs_=1
     if(allocated(self%oob_prediction_)) deallocate(self%oob_prediction_)
     if(self%oob_score) call regressor_oob(self,x,y)
@@ -699,7 +717,8 @@ contains
     real(dp), allocatable :: predicted(:)
     predicted=self%predict(x); value=regression_score(y,predicted,sample_weight)
   end function
-  subroutine classifier_fit_csr(self,x,y,estimator,sample_weight)
+  subroutine classifier_fit_csr(self,x,y,estimator,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bagging_classifier), intent(inout) :: self
     type(csr_matrix),intent(in)::x
     integer, intent(in) :: y(:)
@@ -715,20 +734,22 @@ contains
     end if
     self%classes_=classes; self%n_classes_=size(classes)
     encoded=[(label_index(classes,y(i))-1,i=1,size(y))]
-    call fit_members(self,dummy,[real(dp)::],encoded,estimator,sample_weight,x)
+    call fit_members(self,dummy,[real(dp)::],encoded,estimator,sample_weight,x,random_state=random_state)
     if(allocated(self%oob_decision_function_)) deallocate(self%oob_decision_function_)
     if(self%oob_score) call classifier_oob_csr(self,x,encoded)
   end subroutine
-  subroutine classifier_fit_csc(self,x,y,estimator,sample_weight)
+  subroutine classifier_fit_csc(self,x,y,estimator,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bagging_classifier),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
     class(*),optional,intent(in)::estimator
     real(dp),optional,intent(in)::sample_weight(:)
     call x%validate()
-    call classifier_fit_csr(self,csr_from_csc(x),y,estimator,sample_weight)
+    call classifier_fit_csr(self,csr_from_csc(x),y,estimator,sample_weight,random_state=random_state)
   end subroutine
-  subroutine regressor_fit_csr(self,x,y,estimator,sample_weight)
+  subroutine regressor_fit_csr(self,x,y,estimator,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bagging_regressor), intent(inout) :: self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -736,19 +757,20 @@ contains
     real(dp), intent(in), optional :: sample_weight(:)
     real(dp),allocatable::dummy(:,:)
     call check_csr(x,size(y));allocate(dummy(0,x%n_cols)); call finite_x(reshape(y,[size(y),1]))
-    call fit_members(self,dummy,y,[integer::],estimator,sample_weight,x)
+    call fit_members(self,dummy,y,[integer::],estimator,sample_weight,x,random_state=random_state)
     self%n_outputs_=1
     if(allocated(self%oob_prediction_)) deallocate(self%oob_prediction_)
     if(self%oob_score) call regressor_oob_csr(self,x,y)
   end subroutine
-  subroutine regressor_fit_csc(self,x,y,estimator,sample_weight)
+  subroutine regressor_fit_csc(self,x,y,estimator,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bagging_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     class(*),optional,intent(in)::estimator
     real(dp),optional,intent(in)::sample_weight(:)
     call x%validate()
-    call regressor_fit_csr(self,csr_from_csc(x),y,estimator,sample_weight)
+    call regressor_fit_csr(self,csr_from_csc(x),y,estimator,sample_weight,random_state=random_state)
   end subroutine
   subroutine query_csr(self,x)
     class(bagging_storage), intent(in) :: self
@@ -915,7 +937,8 @@ contains
     call require(x%n_rows>0.and.x%n_cols>0,'X must be nonempty')
     call require(x%n_rows==n,'X and y sample counts differ')
   end subroutine
-  subroutine regressor_matrix_fit(self,x,y,estimator,sample_weight)
+  subroutine regressor_matrix_fit(self,x,y,estimator,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bagging_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:,:)
     class(*),optional,intent(in)::estimator
@@ -923,14 +946,15 @@ contains
     call check_xy(x,size(y,1));call finite_x(y)
     call require(size(y,2)>0,'Bagging matrix fit needs a target')
     if(size(y,2)==1)then
-      call regressor_fit(self,x,y(:,1),estimator,sample_weight);return
+      call regressor_fit(self,x,y(:,1),estimator,sample_weight,random_state=random_state);return
     end if
-    call fit_members(self,x,y(:,1),[integer::],estimator,sample_weight,yr_matrix=y)
+    call fit_members(self,x,y(:,1),[integer::],estimator,sample_weight,yr_matrix=y,random_state=random_state)
     self%n_outputs_=size(y,2)
     if(allocated(self%oob_prediction_))deallocate(self%oob_prediction_)
     call require(.not.self%oob_score,'sklearn 1.6.1 joint Bagging OOB prediction has incompatible broadcasting')
   end subroutine
-  subroutine regressor_matrix_fit_csr(self,x,y,estimator,sample_weight)
+  subroutine regressor_matrix_fit_csr(self,x,y,estimator,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bagging_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -940,21 +964,22 @@ contains
     call check_csr(x,size(y,1));call finite_x(y)
     call require(size(y,2)>0,'Bagging matrix fit needs a target')
     if(size(y,2)==1)then
-      call regressor_fit_csr(self,x,y(:,1),estimator,sample_weight);return
+      call regressor_fit_csr(self,x,y(:,1),estimator,sample_weight,random_state=random_state);return
     end if
     allocate(dummy(0,x%n_cols))
-    call fit_members(self,dummy,y(:,1),[integer::],estimator,sample_weight,x,y)
+    call fit_members(self,dummy,y(:,1),[integer::],estimator,sample_weight,x,y,random_state=random_state)
     self%n_outputs_=size(y,2)
     if(allocated(self%oob_prediction_))deallocate(self%oob_prediction_)
     call require(.not.self%oob_score,'sklearn 1.6.1 joint Bagging OOB prediction has incompatible broadcasting')
   end subroutine
-  subroutine regressor_matrix_fit_csc(self,x,y,estimator,sample_weight)
+  subroutine regressor_matrix_fit_csc(self,x,y,estimator,sample_weight,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bagging_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     class(*),optional,intent(in)::estimator
     real(dp),optional,intent(in)::sample_weight(:)
-    call x%validate();call regressor_matrix_fit_csr(self,csr_from_csc(x),y,estimator,sample_weight)
+    call x%validate();call regressor_matrix_fit_csr(self,csr_from_csc(x),y,estimator,sample_weight,random_state=random_state)
   end subroutine
   function regressor_matrix_predict(self,x)result(value)
     class(bagging_regressor),intent(in)::self

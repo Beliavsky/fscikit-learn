@@ -6237,3 +6237,7 @@ existing NumPy RNG and tree numerical notices remain applicable.
 Classifier forest post-fit OOB target validation and published-cache timing
 follow sklearn 1.6.1 ensemble/_forest.py under its retained BSD notice. The
 validation-only ERROR STOP snapshot hook is original MIT test infrastructure.
+
+BaggingClassifier/BaggingRegressor borrowed fit streams and batch seed ordering
+follow sklearn 1.6.1 ensemble/_bagging.py and _base.py under retained sklearn BSD
+terms. Dense/CSR/CSC adapters are MIT contributions; NumPy RNG notices remain.

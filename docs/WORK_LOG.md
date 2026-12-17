@@ -29537,3 +29537,51 @@ paths, not universal failed-fit state parity. Existing warm feature/output
 shape restrictions, global None, composition/search stream propagation and
 parallel job interfaces remain gaps. No estimator name was added; full sklearn
 translation is still incomplete.
+
+
+### 2026-12-16 - Borrowed Bagging fit streams
+
+Added optional per-call legacy_random_state forwarding across nine public dense,
+CSR and CSC Bagging classifier/vector-regressor/matrix-regressor wrappers,
+including one-column matrix forwarding. Caller streams override constructor
+integer seeds for that call and are not retained. Batch outer seed generation
+now follows sklearn 1.6.1 _bagging.py: warm growth skips the old count before
+new draws; no-growth consumes none. Weight length and finiteness remain checked
+before seed generation; base weight-support checks run after batches only when
+new jobs run. A public sklearn probe corrected an initial assumption that an
+empty weight vector could be ignored on no-growth; it cannot. The final native
+regression instead checks valid weights with a no-growth KNeighbors base.
+
+Validation: fresh checked fpm consumer with gfortran 15.2, bounds/recursion and
+invalid/zero/overflow traps, nine native suites passed. Actual Python313 sklearn
+1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 comparisons passed 264 workflows, 1,584 fits,
+95,184 groups, including 28,512 exact sampled RNG scalars. Seeds, sampling,
+member structure/thresholds/values/masses, predictions/probabilities and OOB
+predictions are exact; the largest remaining arithmetic difference is
+8.881784197001252e-16 (OOB score). Dense/CSR/CSC roles include classifier,
+vector regressor, single-column matrix and joint matrix targets, cached normals,
+uint32-max parent seeds, interleaved shared streams, cold fits and warm growth.
+
+The retained oracle first hit an existing LogisticRegression base probability
+tolerance failure. Rather than relax the tolerance, compiled the 44b96235
+Bagging module under a validation-only renamed module and proved all 527
+retained integer workflows byte-identical to current output. The prior module
+also reproduces the original seed-0/case-0 member-0 training response failure
+(max absolute difference 1.10859019e-8). The retained source comparison then
+passes 495 fixtures / 30,218 groups, with zero tree certificates, explicitly
+excluding 32 LogisticRegression configurations from source parity. Those 32
+are exclusions, not 32 observed failures. Reports retain this numerical gap.
+All 11 reviewed fitting bodies are hashed; non-fitting module text is unchanged
+against 44b96235. Added attribution, API usage and coverage details. No new
+estimator name, global None stream, general composition propagation, parallel
+jobs or universal failed-fit parity is claimed; joint OOB limitation remains.
+
+Evidence: validation/results/bagging_streams/report.json, streams.json,
+retained/prior_report.json and retained/bagging_checked.json. Source/compiler,
+helper, checked executable and data hashes recorded. Final cleanup removed an
+owned Temp workspace (460 files / 104,251,151 logical bytes), 12 staged checked
+executables (337,214,659 bytes), and 116,407 bytes of loose inputs/outputs.
+Preliminary cleanup removed its own workspace (449 files / 103,367,336 bytes)
+and 11 executables (308,831,496 bytes). Canonical paths, reparse status and
+executable hashes were checked before deletion. About 854 MB of generated
+artifacts were removed across both builds; compact reports remain.

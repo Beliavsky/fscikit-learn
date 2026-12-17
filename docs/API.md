@@ -27647,3 +27647,45 @@ existing OOB score retains that cache, following sklearn's recomputation rule.
 These behaviors are validated for dense, CSR and CSC fitting. Other failed-fit
 and warm-shape behavior outside the recorded corpus is not covered by this
 specific validation.
+
+
+### Bagging borrowed fit streams
+
+`bagging_classifier%fit` and `bagging_regressor%fit` accept an optional final
+`random_state` argument of type `legacy_random_state`, after `estimator` and
+`sample_weight`. This applies to all nine dense/CSR/CSC classifier, vector-regressor
+and matrix-regressor wrappers, including one-column matrix forwarding.
+
+```fortran
+use sklearn_legacy_rng, only: legacy_random_state
+type(legacy_random_state) :: rng
+! X, labels, Y and weights are the caller's training arrays.
+call rng%seed(42)
+call classifier%fit(X, labels, sample_weight=weights, random_state=rng)
+call regressor%fit(X, Y, random_state=rng)
+```
+
+This per-call Fortran argument adapts sklearn 1.6.1's constructor-level
+`random_state=RandomState(...)` behavior. The supplied object overrides the native
+integer constructor seed for that call, advances in place, and is never retained
+by the fitted model. Omitting it keeps the integer-seeded interface. Dense and
+sparse fits share the same outer stream; component seeds are drawn as one batch
+before fitting members. Warm growth first skips one seed per existing member,
+then draws the new batch. A no-growth warm fit consumes no outer-stream draws.
+Cached Gaussian values are preserved by integer seed generation.
+
+Sample-weight length and finiteness are checked even on no-growth calls. Base
+weight-support validation runs only when new member jobs run, after the outer
+seed batch. Existing base-estimator and storage restrictions still apply. This
+addition does not establish universal failed-fit state/validation-order parity.
+Joint multi-column regression targets are supported by sklearn itself; the
+existing joint OOB broadcasting rejection remains. Process-global `None`,
+parallel jobs, and generic composition/search propagation of borrowed streams
+remain outside this interface.
+
+Reproduce the checked native/actual-sklearn validation with
+`C:/Programs/Python313/python.exe validation/build_bagging_streams.py` followed by
+`C:/Programs/Python313/python.exe validation/check_bagging_streams.py`.
+The checker reports the retained LogisticRegression base-estimator source gap
+explicitly and uses a prior-commit driver to check unchanged integer responses.
+It removes owned compiler workspaces and staged executables after validation.
