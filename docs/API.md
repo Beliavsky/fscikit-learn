@@ -27881,3 +27881,31 @@ and warm feature-width checks remain; universal exception/state parity is
 not established. This addition retains dense input support and the existing
 dense/CSR output methods. Direct sparse input and generic composition/search
 integration for this estimator remain separate translation gaps.
+
+
+### RandomTreesEmbedding CSR/CSC inputs (2026-12-17)
+
+`random_trees_embedding` now accepts dense, `csr_matrix` and `csc_matrix`
+inputs on all eight method families: `fit`, `fit_transform`,
+`fit_transform_csr`, `transform`, `transform_csr`, `apply`, `decision_path`
+and `decision_path_csr`. The three fit families retain optional borrowed
+`legacy_random_state` arguments for every input layout. Warm fits may mix
+input layouts while retaining the existing feature-width requirement.
+
+Sparse fitting uses the existing owned float32 CSC tree backend; sparse
+queries use owned canonical CSR storage. Feature matrices remain compressed.
+Only explicitly requested dense encoding/path outputs are materialized;
+`*_csr` returns CSR for all three input layouts. The small dense leaf-code
+matrix has shape (n_samples, n_estimators), independent of input feature width.
+CSC query conversion and CSR path assembly preserve compressed storage.
+
+Caller buffers are retained, including explicit zeros, duplicates, unsorted
+indices and valid inactive capacity. The existing sparse tree cast and
+float32 duplicate-sum rules apply. Sparse NaN, infinity and values that
+overflow float32 are rejected, including on queries of dense-fitted models;
+existing dense missing-feature behavior is retained. Different cast/sum
+routes can cause legitimate unseen leaf categories during mixed-format
+queries; the existing OneHotEncoder rejection is retained and tested.
+
+Generic composition/search integration for this estimator and universal
+invalid-call state/validation parity remain separate translation gaps.

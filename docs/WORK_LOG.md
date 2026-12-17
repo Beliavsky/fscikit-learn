@@ -29862,3 +29862,44 @@ appended only.
   sklearn BSD attribution retained; project remains MIT. No estimator name
   added. Direct sparse RTE input, generic composition/search integration,
   global None, general failed-call parity and full translation remain gaps.
+
+
+2026-12-17 - RandomTreesEmbedding direct sparse input
+- Added CSR/CSC inputs to all eight fit/query families (16 new overloads),
+  including borrowed streams on fit and both fit_transform output forms.
+  A shared controller selects the existing CSC sparse tree backend while
+  retaining the original dense branch. CSR queries and compressed path
+  assembly never allocate a dense feature matrix; dense outputs are explicit.
+- Inputs retain caller-owned arrays, including unsorted/duplicate entries,
+  explicit zeros and inactive capacity. Sparse active-prefix and float32
+  canonicalization reuse the existing attributed tree/storage helpers.
+- Fresh checked fpm consumer: eight native suites pass. New pinned sklearn
+  1.6.1 oracle: 1,120 workflows, 1,065 fully completed, 55 paired unknown-
+  category query rejections, 4,419 fits reached, 298,516 groups and 78,552
+  sampled RNG values, all exact. Rejected workflows retain completed-prefix
+  comparisons. All nine fit/query layout pairs, raw storage/cast edge cases,
+  mixed-layout warm transitions, scalar/shared/switched streams and controls
+  are covered. No corpus cases were dropped or tolerances relaxed.
+- Initial Source preflight exposed legitimate unknown categories for
+  cancellation-heavy mixed-format queries. The validator now records these
+  as paired rejections; initial discovery evidence is retained. No source
+  algorithm change was needed after the first successful checked build.
+- Retained references: streams 576 workflows / 2,304 fits / 145,152 groups /
+  41,472 exact RNG observations; legacy 245 fixtures / 295 fits / 7,965 groups;
+  missing features 84 fixtures / 168 fits / 4,536 groups. Existing runtime
+  FEATURE_THRESHOLD=0 qualification and binary/source hashes are retained.
+- New sparse guards: 108 paired nonfinite training/query/warm cases across
+  CSR/CSC methods and stream settings pass; 17 old guards pass. Wide sparse
+  input (512 x 200,000, dense equivalent 819,200,000 bytes) peaks at 21,393,408
+  CSR / 22,220,800 CSC bytes. Retained sparse-output stress: 31,989,760 bytes.
+- Audit against ab41484b reconstructs the entire prior embedding module after
+  removing only reviewed sparse dispatch/wrappers. Existing dense and numeric
+  calculations and all other production source modules remain unchanged.
+- Removed verified owned compiler workspace (380 files, 79,638,838 bytes),
+  11 hash-verified binaries (76,793,084 bytes) and 243,613 loose bytes:
+  156,675,535 logical bytes total. Compact evidence remains under
+  validation/results/embedding_storage.
+- Appended API/work log and inserted coverage while preserving historical
+  bytes. MIT licensing and sklearn BSD attribution retained. No new estimator
+  name. RTE generic composition/search, global None, universal failed-call
+  parity and full sklearn functionality remain outstanding.

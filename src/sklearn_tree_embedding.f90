@@ -1,10 +1,11 @@
-! Dense/CSR RandomTreesEmbedding, adapted from sklearn 1.6.1 ensemble/_forest.py.
+! Dense/CSR/CSC-input RandomTreesEmbedding, adapted from sklearn 1.6.1 ensemble/_forest.py.
 ! BSD-3-Clause attribution retained in THIRD_PARTY_NOTICES.md.
 module sklearn_tree_embedding
   use sklearn_common, only: dp,require
-  use sklearn_tree, only: extra_tree_regressor
+  use sklearn_tree, only: extra_tree_regressor,prepare_tree_training_csc,prepare_tree_queries,check_tree_queries
   use sklearn_tree_features, only: sample_count_control
   use sklearn_sparse, only: csr_matrix
+  use sklearn_csc,only:csc_matrix,csc_from_csr,csr_from_csc,csr_active_prefix
   use sklearn_preprocessing, only: one_hot_encoder
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_ieee_math, only: ieee_mean,ieee_total,ieee_quotient
@@ -25,14 +26,22 @@ module sklearn_tree_embedding
     real(dp), allocatable :: random_target_(:),feature_importances_(:)
     type(sample_count_control), private :: leaf_control_,split_control_
   contains
-    procedure :: fit=>embedding_fit
-    procedure :: transform=>embedding_transform
-    procedure :: fit_transform=>embedding_fit_transform
-    procedure :: transform_csr=>embedding_transform_csr
-    procedure :: fit_transform_csr=>embedding_fit_transform_csr
-    procedure :: apply=>embedding_apply
-    procedure :: decision_path=>embedding_path
-    procedure :: decision_path_csr=>embedding_path_csr
+    procedure,private::fit_dense=>embedding_fit,fit_sparse=>embedding_fit_sparse,fit_csc=>embedding_fit_csc
+    generic::fit=>fit_dense,fit_sparse,fit_csc
+    procedure,private::transform_dense=>embedding_transform,transform_sparse=>embedding_transform_sparse,transform_csc=>embedding_transform_csc
+    generic::transform=>transform_dense,transform_sparse,transform_csc
+    procedure,private::fit_transform_dense=>embedding_fit_transform,fit_transform_sparse=>embedding_fit_transform_sparse,fit_transform_csc=>embedding_fit_transform_csc
+    generic::fit_transform=>fit_transform_dense,fit_transform_sparse,fit_transform_csc
+    procedure,private::transform_csr_dense=>embedding_transform_csr,transform_csr_sparse=>embedding_transform_csr_sparse,transform_csr_csc=>embedding_transform_csr_csc
+    generic::transform_csr=>transform_csr_dense,transform_csr_sparse,transform_csr_csc
+    procedure,private::fit_transform_csr_dense=>embedding_fit_transform_csr,fit_transform_csr_sparse=>embedding_fit_transform_csr_sparse,fit_transform_csr_csc=>embedding_fit_transform_csr_csc
+    generic::fit_transform_csr=>fit_transform_csr_dense,fit_transform_csr_sparse,fit_transform_csr_csc
+    procedure,private::apply_dense=>embedding_apply,apply_sparse=>embedding_apply_sparse,apply_csc=>embedding_apply_csc
+    generic::apply=>apply_dense,apply_sparse,apply_csc
+    procedure,private::decision_path_dense=>embedding_path,decision_path_sparse=>embedding_path_sparse,decision_path_csc=>embedding_path_csc
+    generic::decision_path=>decision_path_dense,decision_path_sparse,decision_path_csc
+    procedure,private::decision_path_csr_dense=>embedding_path_csr,decision_path_csr_sparse=>embedding_path_csr_sparse,decision_path_csr_csc=>embedding_path_csr_csc
+    generic::decision_path_csr=>decision_path_csr_dense,decision_path_csr_sparse,decision_path_csr_csc
     procedure :: estimators_samples=>embedding_samples
     procedure :: get_feature_names_out=>embedding_names
     procedure, private :: leaf_integer,leaf_fraction,split_integer,split_fraction
@@ -61,9 +70,37 @@ contains
     self%min_samples_split=0; call self%split_control_%set(value)
   end subroutine
   subroutine embedding_fit(self,x,sample_weight,random_state)
+    class(random_trees_embedding),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    call embedding_fit_body(self,x,sample_weight,random_state)
+  end subroutine
+  subroutine embedding_fit_sparse(self,x,sample_weight,random_state)
+    class(random_trees_embedding),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    real(dp),allocatable::dummy(:,:)
+    allocate(dummy(0,x%n_cols))
+    call embedding_fit_body(self,dummy,sample_weight,random_state,csr_input=x)
+  end subroutine
+  subroutine embedding_fit_csc(self,x,sample_weight,random_state)
+    class(random_trees_embedding),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    real(dp),allocatable::dummy(:,:)
+    allocate(dummy(0,x%n_cols))
+    call embedding_fit_body(self,dummy,sample_weight,random_state,csc_input=x)
+  end subroutine
+  subroutine embedding_fit_body(self,x,sample_weight,random_state,csr_input,csc_input)
     class(random_trees_embedding), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), intent(in), optional :: sample_weight(:)
+    type(csr_matrix),optional,intent(in)::csr_input
+    type(csc_matrix),optional,intent(in)::csc_input
+    type(csc_matrix)::design
     type(extra_tree_regressor), allocatable :: trees(:)
     type(legacy_random_state),optional,target,intent(inout)::random_state
     type(legacy_random_state),target::local_rng
@@ -73,6 +110,11 @@ contains
     real(dp) :: total
     integer :: n,p,old,i,j,ignored,count_split,depth,min_leaf,min_split
     n=size(x,1);p=size(x,2)
+    if(present(csr_input))then
+      n=csr_input%n_rows;p=csr_input%n_cols
+    else if(present(csc_input))then
+      n=csc_input%n_rows;p=csc_input%n_cols
+    end if
     call require(self%n_estimators>0.and.self%n_estimators<huge(1),'invalid tree embedding estimator count')
     if(.not.present(random_state))call require(self%random_state>=0,'tree embedding seed must be nonnegative')
     call require(self%max_depth>=-1,'invalid tree embedding depth')
@@ -91,6 +133,11 @@ contains
       call local_rng%seed(self%random_state);rng=>local_rng
     end if
     self%random_target_=[(rng%uniform(),i=1,n)]
+    if(present(csr_input))then
+      design=prepare_tree_training_csc(csc_from_csr(csr_input),n)
+    else if(present(csc_input))then
+      design=prepare_tree_training_csc(csc_input,n)
+    else
     call require(n>0.and.p>0,'tree embedding training features must be nonempty')
     call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'tree embedding training features contain infinity')
     do j=1,p
@@ -99,6 +146,7 @@ contains
         call require(abs(x(i,j))<=real(huge(0._real32),dp),'tree embedding training features exceed float32 range')
       end do
     end do
+    end if
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'tree embedding weight length mismatch')
       call require(all(ieee_is_finite(sample_weight)),'tree embedding weights must be finite')
@@ -126,7 +174,11 @@ contains
       trees(i)%min_samples_leaf=min_leaf; trees(i)%min_samples_split=min_split
       trees(i)%max_leaf_nodes=self%max_leaf_nodes; trees(i)%min_weight_fraction_leaf=self%min_weight_fraction_leaf
       trees(i)%min_impurity_decrease=self%min_impurity_decrease
-      call trees(i)%fit(x,self%random_target_,sample_weight)
+      if(present(csr_input).or.present(csc_input))then
+        call trees(i)%fit(design,self%random_target_,sample_weight)
+      else
+        call trees(i)%fit(x,self%random_target_,sample_weight)
+      end if
     end do
     call move_alloc(trees,self%estimators_)
     self%n_estimators_=size(self%estimators_); self%n_added_=self%n_estimators_-old
@@ -139,7 +191,13 @@ contains
         'tree embedding node total exceeds integer range')
       self%node_offsets_(i+1)=self%node_offsets_(i)+self%estimators_(i)%node_count_
     end do
-    leaves=self%apply(x)
+    if(present(csr_input))then
+      leaves=self%apply(csr_input)
+    else if(present(csc_input))then
+      leaves=self%apply(csc_input)
+    else
+      leaves=self%apply(x)
+    end if
     self%one_hot_encoder_=one_hot_encoder()
     call self%one_hot_encoder_%fit(real(leaves,dp)); self%n_features_out_=self%one_hot_encoder_%n_features_out_
     count_split=count(self%estimators_%node_count_>1)
@@ -291,6 +349,160 @@ contains
       do j=1,size(self%one_hot_encoder_%categories_(i)%values)
         k=k+1; leaf=int(self%one_hot_encoder_%categories_(i)%values(j))-1
         write(names(k),'(a,i0,a,i0)') 'randomtreesembedding_',i-1,'_',leaf
+      end do
+    end do
+  end function
+  function embedding_transform_sparse(self,x)result(encoded)
+    class(random_trees_embedding),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::encoded(:,:)
+    integer,allocatable::leaves(:,:)
+    leaves=self%apply(x);encoded=self%one_hot_encoder_%transform(real(leaves,dp))
+  end function
+  function embedding_transform_csr_sparse(self,x)result(encoded)
+    class(random_trees_embedding),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::encoded
+    integer,allocatable::leaves(:,:)
+    leaves=self%apply(x);encoded=self%one_hot_encoder_%transform_csr(real(leaves,dp))
+  end function
+  function embedding_fit_transform_sparse(self,x,sample_weight,random_state)result(encoded)
+    class(random_trees_embedding),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    real(dp),allocatable::encoded(:,:)
+    call self%fit(x,sample_weight,random_state)
+    encoded=self%transform(x)
+  end function
+  function embedding_fit_transform_csr_sparse(self,x,sample_weight,random_state)result(encoded)
+    class(random_trees_embedding),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(csr_matrix)::encoded
+    call self%fit(x,sample_weight,random_state)
+    encoded=self%transform_csr(x)
+  end function
+  function embedding_transform_csc(self,x)result(encoded)
+    class(random_trees_embedding),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::encoded(:,:)
+    integer,allocatable::leaves(:,:)
+    leaves=self%apply(x);encoded=self%one_hot_encoder_%transform(real(leaves,dp))
+  end function
+  function embedding_transform_csr_csc(self,x)result(encoded)
+    class(random_trees_embedding),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::encoded
+    integer,allocatable::leaves(:,:)
+    leaves=self%apply(x);encoded=self%one_hot_encoder_%transform_csr(real(leaves,dp))
+  end function
+  function embedding_fit_transform_csc(self,x,sample_weight,random_state)result(encoded)
+    class(random_trees_embedding),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    real(dp),allocatable::encoded(:,:)
+    call self%fit(x,sample_weight,random_state)
+    encoded=self%transform(x)
+  end function
+  function embedding_fit_transform_csr_csc(self,x,sample_weight,random_state)result(encoded)
+    class(random_trees_embedding),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(csr_matrix)::encoded
+    call self%fit(x,sample_weight,random_state)
+    encoded=self%transform_csr(x)
+  end function
+  function embedding_apply_sparse(self,x)result(leaves)
+    class(random_trees_embedding),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::leaves(:,:)
+    type(csr_matrix)::query
+    integer::t
+    call require(allocated(self%estimators_),'tree embedding is not fitted')
+    query=prepare_tree_queries(csr_active_prefix(x))
+    call check_tree_queries(self%estimators_(1),query)
+    allocate(leaves(x%n_rows,size(self%estimators_)))
+    do t=1,size(self%estimators_)
+      leaves(:,t)=self%estimators_(t)%apply(query,check_input=.false.)
+    end do
+  end function
+  function embedding_apply_csc(self,x)result(leaves)
+    class(random_trees_embedding),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,allocatable::leaves(:,:)
+    call require(allocated(self%estimators_),'tree embedding is not fitted')
+    leaves=self%apply(csr_from_csc(x))
+  end function
+  function embedding_path_csr_sparse(self,x,n_nodes_ptr)result(indicator)
+    class(random_trees_embedding),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable,optional,intent(out)::n_nodes_ptr(:)
+    type(csr_matrix)::indicator,query
+    type(csr_matrix),allocatable::parts(:)
+    integer::t,i,j,k
+    integer(int64)::stored
+    call require(allocated(self%estimators_),'tree embedding is not fitted')
+    query=prepare_tree_queries(csr_active_prefix(x))
+    call check_tree_queries(self%estimators_(1),query)
+    allocate(parts(size(self%estimators_)));stored=0
+    do t=1,size(parts)
+      parts(t)=self%estimators_(t)%decision_path(query,check_input=.false.)
+      stored=stored+size(parts(t)%data,kind=int64)
+      call require(stored<int(huge(1),int64),'tree embedding sparse path stored count overflow')
+    end do
+    indicator%n_rows=x%n_rows;indicator%n_cols=self%node_offsets_(size(self%node_offsets_))
+    allocate(indicator%indptr(x%n_rows+1),indicator%indices(int(stored)),indicator%data(int(stored)))
+    indicator%indptr(1)=1;indicator%data=1;k=1
+    do i=1,x%n_rows
+      do t=1,size(parts)
+        do j=parts(t)%indptr(i),parts(t)%indptr(i+1)-1
+          indicator%indices(k)=self%node_offsets_(t)+parts(t)%indices(j);k=k+1
+        end do
+      end do
+      indicator%indptr(i+1)=k
+    end do
+    if(present(n_nodes_ptr))n_nodes_ptr=self%node_offsets_
+    call indicator%validate()
+  end function
+  function embedding_path_csr_csc(self,x,n_nodes_ptr)result(indicator)
+    class(random_trees_embedding),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,allocatable,optional,intent(out)::n_nodes_ptr(:)
+    type(csr_matrix)::indicator
+    call require(allocated(self%estimators_),'tree embedding is not fitted')
+    indicator=self%decision_path_csr(csr_from_csc(x),n_nodes_ptr)
+  end function
+  function embedding_path_sparse(self,x,n_nodes_ptr)result(indicator)
+    class(random_trees_embedding),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable,optional,intent(out)::n_nodes_ptr(:)
+    integer,allocatable::indicator(:,:)
+    type(csr_matrix)::path
+    integer::i,k
+    path=self%decision_path_csr(x,n_nodes_ptr)
+    allocate(indicator(path%n_rows,path%n_cols));indicator=0
+    do i=1,path%n_rows
+      do k=path%indptr(i),path%indptr(i+1)-1
+        indicator(i,path%indices(k))=1
+      end do
+    end do
+  end function
+  function embedding_path_csc(self,x,n_nodes_ptr)result(indicator)
+    class(random_trees_embedding),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,allocatable,optional,intent(out)::n_nodes_ptr(:)
+    integer,allocatable::indicator(:,:)
+    type(csr_matrix)::path
+    integer::i,k
+    path=self%decision_path_csr(x,n_nodes_ptr)
+    allocate(indicator(path%n_rows,path%n_cols));indicator=0
+    do i=1,path%n_rows
+      do k=path%indptr(i),path%indptr(i+1)-1
+        indicator(i,path%indices(k))=1
       end do
     end do
   end function
