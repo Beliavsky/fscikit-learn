@@ -1,7 +1,7 @@
 ! Sequential Pipeline contracts: sklearn 1.6.1 pipeline.py (BSD-3-Clause).
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
-  use sklearn_outlier_bridge,only:outlier_leaf,outlier_supported,fit_outlier_storage,outlier_response
+  use sklearn_outlier_bridge,only:outlier_leaf,outlier_supported,outlier_score_supported,fit_outlier_storage,outlier_response
   use sklearn_embedding_composition,only:embedding_supported,embedding_fit_map
   use sklearn_linear_model,only:regressor_prediction_rank
   use sklearn_tree,only:decision_tree_regressor
@@ -985,12 +985,16 @@ contains
     type(matrix_prediction)::response
     integer,allocatable::target(:),predicted(:)
     integer::n
-    call require(.not.outlier_supported(self),'outlier pipeline has no default score')
+    call require(.not.outlier_supported(self).or.outlier_score_supported(self),'outlier pipeline has no default score')
     if(unsupervised_score_supported(self))then
       value=self%bridge_weighted_score_storage(x,sample_weight);return
     end if
     z=through_storage(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
+    if(outlier_score_supported(self%steps(n)%model))then
+      response=class_response_storage(self%steps(n)%model,z,'predict')
+      value=accuracy_score(y,response%values,sample_weight=sample_weight);return
+    end if
     select type(model=>self%steps(n)%model)
     type is(frozen_estimator)
       value=model%bridge_score_readonly(z,reshape(y,[size(y),1]),sample_weight,.true.);return
@@ -1031,12 +1035,16 @@ contains
     type(matrix_prediction)::response
     integer,allocatable::observed(:,:)
     integer::n
-    call require(.not.outlier_supported(self),'outlier pipeline has no default score')
+    call require(.not.outlier_supported(self).or.outlier_score_supported(self),'outlier pipeline has no default score')
     if(unsupervised_score_supported(self))then
       value=self%bridge_weighted_score_storage(x,sample_weight);return
     end if
     z=through_storage(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
+    if(outlier_score_supported(self%steps(n)%model))then
+      response=class_response_storage(self%steps(n)%model,z,'predict')
+      value=accuracy_score(y,response%values,sample_weight=sample_weight);return
+    end if
     select type(model=>self%steps(n)%model)
     class is(tweedie_regressor)
       call require(.false.,'Tweedie score requires a one-dimensional target')
@@ -2561,6 +2569,8 @@ contains
     ok=.false.;if(.not.allocated(self%steps)) return
     n=size(self%steps);if(n==0) return
     select case(name)
+    case('outlier_score')
+      if(self%steps(n)%action=='model'.and.allocated(self%steps(n)%model))ok=outlier_score_supported(self%steps(n)%model)
     case('outlier')
       if(self%steps(n)%action=='model'.and.allocated(self%steps(n)%model))ok=outlier_supported(self%steps(n)%model)
     case('fit');ok=.true.
@@ -2584,7 +2594,7 @@ contains
       end if
     case('predict');ok=estimator_kind(self)>0.or.self%bridge_supports('component_predict')
     case('score','score_unsupervised','score_samples')
-      if(name=='score')ok=estimator_kind(self)>0
+      if(name=='score')ok=estimator_kind(self)>0.or.outlier_score_supported(self)
       if(self%steps(n)%action/='model')return
       if(.not.allocated(self%steps(n)%model))return
       if(name=='score_samples')then
@@ -2854,12 +2864,16 @@ contains
     type(matrix_prediction)::response
     integer,allocatable::target(:),predicted(:)
     integer::n
-    call require(.not.outlier_supported(self),'outlier pipeline has no default score')
+    call require(.not.outlier_supported(self).or.outlier_score_supported(self),'outlier pipeline has no default score')
     if(unsupervised_score_supported(self))then
       value=score_unsupervised_storage_mutable(self,x,sample_weight);return
     end if
     z=through_storage_mutable(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
+    if(outlier_score_supported(self%steps(n)%model))then
+      response=class_response_storage_mutable(self%steps(n)%model,z,'predict')
+      value=accuracy_score(y,response%values,sample_weight=sample_weight);return
+    end if
     select type(model=>self%steps(n)%model)
     class is(rfe)
       value=recursive_score_input(model,z,y,sample_weight);return
@@ -2905,12 +2919,16 @@ contains
     type(matrix_prediction)::response
     integer,allocatable::observed(:,:)
     integer::n
-    call require(.not.outlier_supported(self),'outlier pipeline has no default score')
+    call require(.not.outlier_supported(self).or.outlier_score_supported(self),'outlier pipeline has no default score')
     if(unsupervised_score_supported(self))then
       value=score_unsupervised_storage_mutable(self,x,sample_weight);return
     end if
     z=through_storage_mutable(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
+    if(outlier_score_supported(self%steps(n)%model))then
+      response=class_response_storage_mutable(self%steps(n)%model,z,'predict')
+      value=accuracy_score(y,response%values,sample_weight=sample_weight);return
+    end if
     select type(model=>self%steps(n)%model)
     class is(tweedie_regressor)
       call require(.false.,'Tweedie score requires a one-dimensional target')

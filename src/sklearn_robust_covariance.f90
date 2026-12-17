@@ -514,13 +514,6 @@ contains
     real(dp), optional, intent(in) :: sample_weight(:)
     integer :: labels(size(x,1))
     labels=self%predict(x)
-    value=accuracy_score(y,labels)
-    if(present(sample_weight)) then
-      call require(size(sample_weight)==size(y),'EllipticEnvelope score weight shape mismatch')
-      call require(all(ieee_is_finite(sample_weight)),'EllipticEnvelope score weights must be finite and nonnegative')
-      call require(all(sample_weight>=0),'EllipticEnvelope score weights must be finite and nonnegative')
-      call require(sum(sample_weight)>0,'EllipticEnvelope score weights must have positive sum')
-      value=sum(sample_weight,mask=labels==y)/sum(sample_weight)
-    end if
+    value=accuracy_score(y,labels,sample_weight=sample_weight)
   end function
 end module

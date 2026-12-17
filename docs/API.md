@@ -28097,3 +28097,45 @@ float below one, zero-weight removal, ordinary/precomputed kernels, dense/CSR
 layouts, shrinking, and capped iterations. The reference inputs are checked to
 exhaust initialization within their allocated rows; no undefined out-of-bounds
 Source initializer behavior is used as an oracle.
+
+
+### EllipticEnvelope pipeline and model-selection adapters (2026-12-17)
+
+`elliptic_envelope` can be the final model of dense pipelines, including
+nested pipelines. Fit and fit_predict accept ignored valid targets through
+the pipeline interface, and prediction, decision_function and score_samples
+run after preceding preprocessing. Dense-only final-estimator input/query
+requirements are retained. Fit-time sample_weight is rejected; it is a score
+argument for this estimator, not a fitting parameter.
+
+The recursive outlier marker remains separate from classifier metadata.
+EllipticEnvelope additionally advertises a supervised default score: accuracy
+with -1/+1 predictions. Readonly/mutable pipeline scoring accepts vector or
+single-column targets and optional scoring weights. Direct native score now
+uses the shared accuracy_score implementation, including signed-weight and
+zero-sum behavior, rather than the earlier nonnegative-only restriction.
+Other outlier estimators still have no default score. No predict_proba or
+transform method is advertised for EllipticEnvelope.
+
+Typed root/nested setters cover store_precision, assume_centered,
+support_fraction, contamination and integer random_state. `param()` maps
+sklearn None for support_fraction to the existing native zero sentinel.
+Native adaptation/extension: numeric zero also denotes automatic support
+fraction; sklearn rejects a numeric zero. Clone reconstructs the model to
+clear covariance, precision, support masks, distances, correction/reweight
+metadata, offsets and feature/rank counters while retaining constructor
+controls. Generic borrowed RNG/global None routing remains unimplemented in
+these composition/search adapters.
+
+Search supports explicit callback, accuracy, ROC AUC, average precision and
+default accuracy scoring. The ROC/AP paths use decision_function directly,
+without fabricating classifier classes. Validation qualification/extension:
+sklearn 1.6.1 bare EllipticEnvelope default-scoring GridSearchCV raises
+ValueError while constructing metadata requests (X_test/UNUSED); native
+bare-estimator default-score search works around that Python metadata bug.
+Those cases preserve the actual Source failure and compare the numerical
+search through an explicit sklearn callback invoking estimator.score.
+Pipeline-wrapped default scoring uses actual sklearn default scoring.
+
+Dataframe/feature-name semantics, metadata routing, arbitrary fit-parameter
+routing and recoverable fitting exceptions remain outside this addition.

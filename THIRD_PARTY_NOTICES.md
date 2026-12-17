@@ -6296,3 +6296,9 @@ OneClassSVM pipeline/search adapters follow scikit-learn 1.6.1
 `model_selection/_search.py` and `metrics/_scorer.py`. Upstream sklearn
 BSD-3-Clause and LIBSVM notices remain in LICENSES. Typed Fortran composition
 and parameter/reset adapters are MIT contributions.
+
+EllipticEnvelope composition, cloning, parameter and scoring adapters follow
+scikit-learn 1.6.1 `covariance/_elliptic_envelope.py`, `base.py`, `pipeline.py`,
+`model_selection/_search.py` and `metrics/_classification.py`. The upstream
+BSD-3-Clause notice remains in LICENSES/scikit-learn-COPYING. Typed Fortran
+adapters are MIT contributions.

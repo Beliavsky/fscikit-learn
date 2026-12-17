@@ -1,6 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
-  use sklearn_outlier_bridge,only:outlier_leaf,outlier_supported,fit_outlier_storage,outlier_response,reset_outlier,set_outlier_parameter
+  use sklearn_outlier_bridge,only:outlier_leaf,outlier_supported,outlier_score_supported,fit_outlier_storage,outlier_response,reset_outlier,set_outlier_parameter
   use sklearn_embedding_composition,only:reset_embedding,set_embedding_parameter
   use sklearn_tree_embedding,only:random_trees_embedding
   use sklearn_frozen,only:frozen_estimator
@@ -1994,7 +1994,7 @@ contains
     integer::positive
     character(8)::method,average
     type(composition_matrix)::input
-    call require(scoring/='auto'.or..not.outlier_supported(model),'outlier estimator has no default score')
+    call require(scoring/='auto'.or..not.outlier_supported(model).or.outlier_score_supported(model),'outlier estimator has no default score')
     value=0
     if(scoring=='auto'.and.kmeans_supported(model))then
       value=score_kmeans_model(model,x,sample_weight);return
@@ -2003,6 +2003,15 @@ contains
       input%dense=x;value=model_unsupervised_score(model,input,sample_weight);return
     end if
     call require(present(yr).neqv.present(yi),'search scoring requires exactly one target')
+    if(scoring=='auto'.and.outlier_score_supported(model))then
+      predicted=search_labels(model,x)
+      if(present(yi))then
+        value=accuracy_score(yi,predicted,sample_weight=sample_weight)
+      else
+        value=accuracy_score(yr,predicted,sample_weight=sample_weight)
+      end if
+      return
+    end if
     if(scoring=='auto') then
       call require(.not.present(sample_weight),'auto scoring weights are not bound')
       select type(model)

@@ -1,17 +1,18 @@
-! sklearn 1.6.1 IsolationForest, SGDOneClassSVM, OneClassSVM and composition contracts (BSD).
+! sklearn 1.6.1 IsolationForest, SGDOneClassSVM, OneClassSVM, EllipticEnvelope and composition contracts (BSD).
 ! Typed outlier capabilities, owned storage and clone adapters are MIT.
 module sklearn_outlier_bridge
  use sklearn_common,only:dp,require
  use sklearn_isolation_forest,only:isolation_forest
  use sklearn_sgd_one_class,only:sgd_one_class_svm
  use sklearn_kernel_svm,only:one_class_svm
+ use sklearn_robust_covariance,only:elliptic_envelope
  use sklearn_transformer_protocol,only:dense_transformer
  use sklearn_feature_storage,only:composition_matrix
  use sklearn_parameter_space,only:parameter_value
  implicit none
  private
  public::outlier_leaf,outlier_supported,fit_outlier_storage,outlier_response
- public::reset_outlier,set_outlier_parameter
+ public::reset_outlier,set_outlier_parameter,outlier_score_supported
 contains
  logical function outlier_leaf(model)result(ok)
   class(*),intent(in)::model
@@ -20,6 +21,7 @@ contains
   type is(isolation_forest);ok=.true.
   type is(sgd_one_class_svm);ok=.true.
   type is(one_class_svm);ok=.true.
+  type is(elliptic_envelope);ok=.true.
   end select
  end function
  recursive logical function outlier_supported(model)result(ok)
@@ -27,6 +29,14 @@ contains
   ok=outlier_leaf(model)
   select type(model)
   class is(dense_transformer);ok=model%bridge_supports('outlier')
+  end select
+ end function
+ recursive logical function outlier_score_supported(model)result(ok)
+  class(*),intent(in)::model
+  ok=.false.
+  select type(model)
+  type is(elliptic_envelope);ok=.true.
+  class is(dense_transformer);ok=model%bridge_supports('outlier_score')
   end select
  end function
  subroutine fit_outlier_storage(model,x,sample_weight,labels)
@@ -79,6 +89,14 @@ contains
     else
      call model%fit(x%sparse,sample_weight)
     end if
+   end if
+  type is(elliptic_envelope)
+   call require(allocated(x%dense),'EllipticEnvelope requires dense input')
+   call require(.not.present(sample_weight),'EllipticEnvelope fit has no sample_weight parameter')
+   if(present(labels))then
+    labels=model%fit_predict(x%dense)
+   else
+    call model%fit(x%dense)
    end if
   class default;call require(.false.,'unsupported outlier estimator')
   end select
@@ -140,6 +158,14 @@ contains
     case default;call require(.false.,'outlier estimator has no requested response')
     end select
    end if
+  type is(elliptic_envelope)
+   call require(allocated(x%dense),'EllipticEnvelope requires dense query input')
+   select case(method)
+   case('predict');values=real(model%predict(x%dense),dp)
+   case('decision_function');values=model%decision_function(x%dense)
+   case('score_samples');values=model%score_samples(x%dense)
+   case default;call require(.false.,'outlier estimator has no requested response')
+   end select
   class default;call require(.false.,'unsupported outlier estimator')
   end select
  end function
@@ -148,6 +174,7 @@ contains
   logical,intent(out)::handled
   type(sgd_one_class_svm)::fresh
   type(one_class_svm)::kernel_fresh
+  type(elliptic_envelope)::envelope_fresh
   handled=.true.
   select type(model)
   type is(isolation_forest)
@@ -172,6 +199,11 @@ contains
    kernel_fresh%kernel_function=>model%kernel_function
    kernel_fresh%sparse_kernel_function=>model%sparse_kernel_function
    model=kernel_fresh
+  type is(elliptic_envelope)
+   envelope_fresh%store_precision=model%store_precision;envelope_fresh%assume_centered=model%assume_centered
+   envelope_fresh%support_fraction=model%support_fraction;envelope_fresh%random_state=model%random_state
+   envelope_fresh%contamination=model%contamination
+   model=envelope_fresh
   class default;handled=.false.
   end select
  end subroutine
@@ -250,6 +282,20 @@ contains
     else
      model%gamma=value%as_real()
     end if
+   case default;handled=.false.
+   end select
+  type is(elliptic_envelope)
+   select case(name)
+   case('store_precision');model%store_precision=value%as_logical()
+   case('assume_centered');model%assume_centered=value%as_logical()
+   case('support_fraction')
+    if(value%kind==5)then
+     model%support_fraction=0
+    else
+     model%support_fraction=value%as_real()
+    end if
+   case('random_state');model%random_state=value%as_integer()
+   case('contamination');model%contamination=value%as_real()
    case default;handled=.false.
    end select
   class default;handled=.false.
