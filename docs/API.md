@@ -28526,3 +28526,68 @@ can reject a negative one. This is an API limitation, not a claim of complete
 Python object-state parity. Generic None/borrowed outer RANSAC routing,
 parallel controls, metadata/dataframes, recoverable errors and the existing
 OLS numerical gaps remain. No new non-sklearn algorithm or estimator name.
+
+
+## Dense OLS DGELSD backend and RANSAC parity closure (2026-12-17)
+
+Unconstrained dense `linear_regression` now solves centered/rescaled vector or
+multiple-target panels with retained LAPACK 3.12.0 DGELSD, matching sklearn
+1.6.1's SciPy least-squares driver and `cond=max(n_samples,n_features)*eps`.
+Real/integer workspaces are queried, rank and economy singular values are
+returned, caller input panels and IEEE status are preserved. The old Jacobi
+SVD/pseudoinverse path and unconditional feature-square right-vector storage
+are removed from this estimator. Existing `least_squares_solver_='svd'` remains
+the native public descriptor. Preprocessing, weights, NNLS/positive fitting,
+sparse LSQR and the RANSAC consensus/sampling code are unchanged.
+
+Unconstrained direct OLS dense prediction uses the existing NumPy GEMV/DDOT
+adapter for vector products and a bounded multi-target FMA accumulation adapted
+from OpenBLAS 0.3.29's small NT GEMM kernel. Positive OLS and other regressors'
+prediction code remains unchanged; large matrix products retain the prior
+MATMUL fallback. This addresses numerical response ordering in the pinned
+reference corpus; complete NumPy layout/kernel dispatch and arbitrary-backend
+bitwise identity are not claimed.
+
+Four additional namespaced LAPACK routines (DGELSD, DLALSD, DLALSA, DLALS0)
+reuse existing dependencies and SciPy-compatible private Householder/norm
+callers. GELSD-PROVENANCE.json records archive/original/converted hashes and
+one bounds-only adaptation: DGELSD's all-zero design uses the correct leading
+dimension for its singular-value vector DLASET call, preserving identical
+contiguous writes. Shared vendor routines are not rewritten. OpenBLAS source
+hashes and the 2021 BSD notice are retained in OLS-BLAS-PROVENANCE.json and
+OPENBLAS-SMALL-GEMM-LICENSE. Root integration remains MIT.
+
+Eight checked suites pass. Strict actual sklearn comparisons pass all 1,440
+unconstrained OLS configurations (1,224 fits, 216 matching rejections, 7,344
+comparison groups; maximum scaled error 1.8369437798945494e-15). The unchanged
+714-case RANSAC suite now passes all 599 accepted Source fits and 115 Source
+rejections, with zero failed configurations and zero unexpected native fit
+rejections. The input payload hash remains
+934b613d2a07c4beff68cdf2c5153dd8f27ddd6119ccbca5801f3fed9cfc0fea.
+All 17 previously recorded strict failures are resolved on this pinned stack;
+no threshold, expected output, fixture or comparison tolerance was changed.
+This supersedes the preceding RANSAC OLS-failure qualification for these cases.
+
+Retained checks pass 123 direct TheilSen groups and all 576 direct-TheilSen
+RANSAC configurations (486 successful two-fit workflows, 90 matching
+rejections, plus eight guards; maximum continuous error 1.20e-14).
+A 4-by-200,000, two-target dense fitting/prediction stress peaks at 40,427,520
+working-set bytes, avoiding the prior 320,000,000,000-byte feature-square
+allocation. It validates this wide minimum-norm fixture, not universal memory
+or timing bounds. The separate 72-case checked DGELSD probe passes at 2e-13
+bounds, with coefficient errors at most 5.551115123125783e-16.
+
+Reproduce with `validation/build_ols_gelsd.py` followed by
+`validation/check_ols_gelsd.py`. The isolated solver probe is
+`validation/probe_ols_gelsd.py`; provenance importers are
+`validation/import_gelsd_lapack.py` and
+`validation/import_ols_blas_provenance.py`. Reports and the before/after failure
+closure are retained under `validation/results/ols_gelsd/`. A failed initial
+zero-design bounds diagnostic is preserved. Full consumer and probe workspaces,
+thirteen checked consumer executables, probe executable and loose data were
+removed after validation (478,806,611 logical bytes recorded).
+
+Finite real64/native-index inputs, existing storage/constructor conventions,
+other compilers/backends, extreme-range/nonfinite solutions, metadata and
+recoverable-error parity remain subject to the documented package limits.
+No new estimator name or non-sklearn algorithm; full translation is incomplete.

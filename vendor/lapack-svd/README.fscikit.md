@@ -53,3 +53,15 @@ DNRM2 and existing factorization callers are unchanged. NRM2-PROVENANCE.json
 and OPENBLAS-NRM2-LICENSE retain source hashes and BSD conditions. The pinned Windows norm uses 53-bit significand rounding with a wide exponent;
 a selected_real_kind(33,300) intermediate reproduces these rounding points. Other
 compiler/architecture numerical differences remain subject to validation.
+
+
+Dense unconstrained OLS uses DGELSD, DLALSD, DLALSA and DLALS0 through the
+MIT sklearn_ols_lstsq adapter, reusing existing private SciPy-compatible QR/
+bidiagonal norm callers. GELSD-PROVENANCE.json records original/converted
+hashes and one bounds-only leading-dimension correction for all-zero singular
+values. The common LAPACK BSD license applies; shared routines are unchanged.
+
+OLS-BLAS-PROVENANCE.json and OPENBLAS-SMALL-GEMM-LICENSE attribute the scalar
+bounded multi-target FMA prediction adapter to OpenBLAS 0.3.29's small NT GEMM
+kernel/permit, Copyright (c) 2021, The OpenBLAS Project. This does not reproduce
+all NumPy backend/layout dispatch choices; large products keep MATMUL.

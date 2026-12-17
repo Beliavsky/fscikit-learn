@@ -1,0 +1,25 @@
+{
+  "version": "0.3.29",
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/dgemm_small_kernel_nt_skylakex.c",
+      "sha256": "6ce690c1f058ff55327292236a8765addf44b91754d6ab932b5fdaee18011f42"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/dgemm_small_kernel_permit_skylakex.c",
+      "sha256": "c827e79edf82985a6f5918ef22de3b7c4147246938259d5cfb1e4716683adbec"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/KERNEL.SKYLAKEX",
+      "sha256": "2d561d0af3a333a39dcd66d316fe3e0f127c6be7eb2e4b66dcf035f9453022cf"
+    }
+  ],
+  "local": "src/sklearn_ols_prediction.f90",
+  "local_sha256_normalized_lf": "fa57d5610b1600f8fadd79088989d50ba4563ea1c26b32c42e6ac45f613b3869",
+  "adaptations": [
+    "Small NT alpha=1 beta=0 output-lane FMA order is transcribed in scalar Fortran.",
+    "Permit volume M*N*K<=1e6 is retained; single row/target uses existing NumPy GEMV/DDOT adapter; larger products keep the prior MATMUL fallback.",
+    "Applies only to unconstrained direct LinearRegression predictions; other regressors and positive OLS are unchanged."
+  ],
+  "license": "OPENBLAS-SMALL-GEMM-LICENSE"
+}

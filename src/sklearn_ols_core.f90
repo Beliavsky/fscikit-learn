@@ -1,7 +1,8 @@
 ! LinearRegression preprocessing and least squares: sklearn 1.6.1
 ! linear_model/_base.py (BSD). Native typed storage is MIT.
 module sklearn_ols_core
- use sklearn_common,only:dp,require,check_x,dense_svd
+ use sklearn_common,only:dp,require,check_x
+ use sklearn_ols_lstsq,only:ols_lstsq
  use sklearn_sparse,only:csr_matrix
  use sklearn_ridge_estimator_core,only:column_means
  use sklearn_standard_scaling,only:standard_scaler
@@ -35,8 +36,7 @@ contains
   logical,intent(in)::fit_intercept,positive
   real(dp),optional,intent(in)::sample_weight(:)
   type(ols_solution)::fit
-  real(dp),allocatable::a(:,:),b(:,:),xm(:),ym(:),u(:,:),s(:),v(:,:),coefs(:),projection(:)
-  real(dp)::cutoff
+  real(dp),allocatable::a(:,:),b(:,:),xm(:),ym(:),coefs(:)
   logical::modes(size(ieee_all)),flags(size(ieee_all))
   integer::n,p,t,j
   call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
@@ -53,27 +53,16 @@ contains
    a=a*spread(sqrt(sample_weight),2,p);b=b*spread(sqrt(sample_weight),2,t)
   end if
   call check_x(a);call check_x(b)
-  allocate(fit%coefficients(t,p))
   if(positive)then
+   allocate(fit%coefficients(t,p))
    fit%solver='nnls'
    do j=1,t
     call positive_least_squares(a,b(:,j),0._dp,coefs)
     fit%coefficients(j,:)=coefs
    end do
   else
-   fit%solver='svd';allocate(u(n,p),s(p),v(p,p),projection(p))
-   call dense_svd(a,s,u,v)
-   cutoff=max(n,p)*epsilon(1._dp)*maxval(s);fit%rank=count(s>cutoff)
-   fit%singular=s(:min(n,p))
-   do j=1,t
-    projection=matmul(transpose(u),b(:,j))
-    where(s>cutoff)
-     projection=projection/s
-    elsewhere
-     projection=0
-    end where
-    fit%coefficients(j,:)=matmul(v,projection)
-   end do
+   fit%solver='svd'
+   call ols_lstsq(a,b,fit%coefficients,fit%singular,fit%rank)
   end if
   fit%intercept=ym-matmul(fit%coefficients,xm)
   if(.not.fit_intercept)fit%intercept=0

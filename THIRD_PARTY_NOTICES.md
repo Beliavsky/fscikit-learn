@@ -6352,3 +6352,16 @@ TheilSen spatial-median scalar reductions follow NumPy 2.2.6 pairwise
 summation and SciPy 1.15.3 BLAS vector-norm conventions in sklearn 1.6.1
 linear_model/_theil_sen.py. Existing upstream notices are retained; the
 isolated typed median/reduction integration is an MIT contribution.
+
+
+Unconstrained dense LinearRegression additionally uses the namespaced LAPACK
+3.12.0 DGELSD/DLALSD/DLALSA/DLALS0 closure in vendor/lapack-svd. Original source,
+conversion hashes and the bounds-only singular-value DLASET leading-dimension
+adaptation are recorded in GELSD-PROVENANCE.json; the retained LAPACK BSD license
+applies. The typed storage/workspace/IEEE adapter is an MIT contribution.
+
+Bounded multi-target OLS prediction adapts OpenBLAS 0.3.29 SkylakeX small NT
+GEMM accumulation and its size permit. Copyright (c) 2021, The OpenBLAS Project
+and full BSD conditions are retained in OPENBLAS-SMALL-GEMM-LICENSE.
+OLS-BLAS-PROVENANCE.json records the original kernel/permit/dispatch URLs and
+hashes and local adaptation hash. Existing vector/GEMV notices still apply.

@@ -1,4 +1,5 @@
 module sklearn_linear_model
+  use sklearn_ols_prediction,only:ols_prediction_product
   use sklearn_theil_spatial_median,only:theil_spatial_median
   use sklearn_theil_least_squares,only:theil_lstsq
   use sklearn_numpy_matvec,only:numpy_matvec
@@ -3394,7 +3395,11 @@ contains
     call ols_direct_only(self)
     call require(allocated(self%coef_matrix_),'matrix LinearRegression is not fitted')
     call check_x(x);call require(size(x,2)==size(self%coef_matrix_,2),'LinearRegression query feature count differs')
-    y=matmul(x,transpose(self%coef_matrix_))+spread(self%intercepts_,1,size(x,1))
+    if(self%positive)then
+      y=matmul(x,transpose(self%coef_matrix_))+spread(self%intercepts_,1,size(x,1))
+    else
+      y=ols_prediction_product(x,self%coef_matrix_)+spread(self%intercepts_,1,size(x,1))
+    endif
   end function
   function ols_predict_sm(self,x)result(y)
     class(linear_regression),intent(in)::self
@@ -3628,6 +3633,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp) :: y(size(x,1))
     integer :: i
+    real(dp),allocatable::ols_values(:,:)
     call require(.not.self%matrix_target_,'matrix-target linear model requires predict_matrix')
     call require(allocated(self%coef_),'linear model is not fitted')
     call check_xy(transpose(x),size(self%coef_))
@@ -3637,7 +3643,12 @@ contains
       end do
       call require(all(ieee_is_finite(y)),'positive linear prediction exceeds working range')
     else
-      y=matmul(x,self%coef_)+self%intercept_
+      select type(self)
+      type is(linear_regression)
+        ols_values=ols_prediction_product(x,reshape(self%coef_,[1,size(self%coef_)]));y=ols_values(:,1)+self%intercept_
+      class default
+        y=matmul(x,self%coef_)+self%intercept_
+      end select
     end if
   end function
   real(dp) function linear_score(self,x,y) result(s)

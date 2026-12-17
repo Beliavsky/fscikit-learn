@@ -30348,3 +30348,62 @@ generic RNG None/stream routing, parallel/metadata/dataframe/recoverable-error
 and existing OLS gaps. No new estimator name or non-sklearn algorithm. Root
 MIT and existing BSD notices are retained. No push. Full translation remains
 incomplete and the original active goal is unchanged.
+
+
+## 2026-12-17 - DGELSD dense OLS and closure of 17 RANSAC strict failures
+
+Continued from 5a7eb28e. Investigated existing zero-threshold RANSAC failures:
+unconstrained dense OLS still used common Jacobi SVD and explicit pseudoinverse,
+while pinned sklearn uses SciPy DGELSD. Added four namespaced LAPACK 3.12.0
+routines (DGELSD/DLALSD/DLALSA/DLALS0), reusing existing private SciPy-compatible
+QR/bidiagonal norm callers and preserving every shared vendor source. New MIT
+ols_lstsq adapter queries real/integer workspaces, uses max(shape)*eps cutoff,
+returns coefficients/rank/economy singular values, preserves inputs/IEEE state,
+and removes unconditional p-by-p storage from direct dense OLS. Mean/weight
+preprocessing, positive NNLS, sparse LSQR and consensus/sampler bodies remain
+unchanged against 5a7eb28e. Direct OLS prediction uses existing NumPy GEMV/DDOT
+and an OpenBLAS-derived FMA update for bounded multi-target products; positive
+and unrelated regressors retain their old prediction bodies. Large products
+retain MATMUL. This is not a full NumPy dispatch/bitwise-backend implementation.
+
+An isolated checked probe first passed 28 cases then exposed upstream DGELSD's
+all-zero DLASET(S) call with leading dimension 1 when MINMN>1. Corrected only
+the new DGELSD call to MAX(1,MINMN), preserving contiguous vector writes. Importer
+and GELSD-PROVENANCE record this bounds adaptation. Retained initial diagnostic,
+resumed the same probe workspace, and passed all 72 cases (rank-deficient,
+zero, wide, multiple RHS and scaling); coefficient error <=5.551115123125783e-16
+under fixed 2e-13 bounds. No shared DLASET routine was changed. The existing
+private norm retains its earlier attribution and behavior.
+
+One fresh full checked fpm consumer passed eight suites: GELSD/IEEE, extended
+OLS, RANSAC controls/bases/TheilSen, matrix Pipeline, composition linear controls,
+and direct TheilSen. Actual pinned Python 3.13.3 / sklearn 1.6.1 / NumPy 2.2.6 /
+SciPy 1.15.3 passed all 1,440 strict unconstrained OLS configurations: 1,224 fits,
+216 matching rejections, 7,344 groups, max scaled error 1.8369437798945494e-15.
+The unchanged strict 714-case RANSAC oracle now has zero failed configurations
+and zero native fit failures: all 599 Source fits and 115 Source rejections
+match. All 17 prior failing indices are closed. Before/after input payload hash
+is identical: 934b613d2a07c4beff68cdf2c5153dd8f27ddd6119ccbca5801f3fed9cfc0fea.
+No oracle, fixture, threshold, expected output or tolerance was modified.
+failure_closure.json links hashes of the old 17-failure and new zero-failure
+reports. Historical failures remain untouched rather than being relabeled.
+
+Retained checks: 123 direct TheilSen groups; 576 RANSAC/TheilSen configurations,
+486 successful two-fit workflows / 90 matching rejections plus eight guards,
+max continuous error 1.199040866595169e-14. A checked 4-row / 200,000-feature /
+2-target dense fit and prediction uses 40,427,520 peak working-set bytes while
+avoiding the old 320,000,000,000-byte right-vector allocation. This is a specific
+wide minimum-norm memory fixture, not a universal memory guarantee.
+
+All compiled-source/binary/helper hashes froze during comparisons. Afterward,
+removed full workspace, thirteen consumer exes and loose files (473,501,443
+logical bytes), plus the probe workspace/exe (5,305,168), total 478,806,611 bytes
+recorded. No task-prefixed Temp directories remain. Retained reports, initial
+bounds evidence, before/after closure and provenance under validation/results/
+ols_gelsd. Added LAPACK and 2021 OpenBLAS BSD attribution; root license stays MIT.
+Docs append API/work log and insert top coverage without rewriting history.
+
+Documented finite real64/native-index, compiler/backend/layout dispatch,
+extreme-range/nonfinite-solution, metadata and recoverable-error limits.
+No estimator name or non-sklearn algorithm added. Scratch untouched. No push.
+The original full sklearn translation goal remains active and incomplete.
