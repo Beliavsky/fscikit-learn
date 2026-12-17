@@ -29903,3 +29903,42 @@ appended only.
   bytes. MIT licensing and sklearn BSD attribution retained. No new estimator
   name. RTE generic composition/search, global None, universal failed-call
   parity and full sklearn functionality remain outstanding.
+
+
+2026-12-17 - RandomTreesEmbedding composition, cloning and search
+- Added an internal embedding composition adapter, sparse_output constructor
+  control and storage-preserving hooks for Pipeline, FeatureUnion and
+  ColumnTransformer. Explicit direct output methods are unchanged.
+- Clone/reset clears all learned embedding state while preserving constructor
+  controls and private fractional sample-count settings. Added ten typed
+  search controls, nested parameter handling and None depth/leaf mappings.
+- Final embedding Pipeline fits and fit-transforms accept weights; bare search
+  fitting accepts weights and callable scoring. Predictor pipelines retain
+  their existing final-predictor weight routing; no intermediate metadata
+  routing or generic borrowed-stream association was introduced.
+- Fresh checked fpm consumer: nine native suites pass. Actual pinned sklearn
+  1.6.1 oracle: 384 configurations / 2,560 groups, all fields exact, including
+  feature names, storage flags, encodings, classifier probabilities/predictions,
+  CV scores/ranks/best indices and original fitted-prototype preservation.
+  Cases: 64 transformer pipelines, 32 unions, 192 columns, 32 classifier
+  pipelines and 64 eight-candidate three-fold searches (32 classifier and
+  32 bare callable-scored). There are 128 fitted warm-start prototypes;
+  dense/CSR formats, output switches, weight routing, threshold decisions,
+  cloning and integer/fractional parameter configurations are covered.
+- Retained storage: 1,120 workflows / 4,419 fits reached / 298,516 groups /
+  78,552 exact RNG observations, retaining 55 paired Source query rejections.
+  Retained streams: 576 workflows / 2,304 fits / 145,152 groups /
+  41,472 exact RNG observations. Existing FEATURE_THRESHOLD=0 runtime
+  qualification and reference/compiler/source hashes are retained.
+- Audit against e53e30a0 reconstructs all four existing changed modules after
+  removing exactly the reviewed hooks/output flag. The new adapter is hashed;
+  all prior splitting, fitting, encoding and query calculations are unchanged.
+- Removed verified owned Temp workspace (456 files, 105,416,965 bytes), 12
+  hash-verified executables (389,647,659 bytes) and 251,822 loose bytes:
+  495,316,446 logical bytes total. Compact evidence is retained under
+  validation/results/embedding_composition.
+- Appended API/work log and inserted coverage preserving historical bytes.
+  MIT licensing and sklearn BSD notices retained. No estimator name added.
+  Generic streams, global None, parallel/verbose controls, full dataframe/name
+  behavior, remaining storage restrictions, universal failed-call parity and
+  full sklearn functionality remain outstanding.

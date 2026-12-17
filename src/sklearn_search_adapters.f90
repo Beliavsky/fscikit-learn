@@ -1,5 +1,7 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_embedding_composition,only:reset_embedding,set_embedding_parameter
+  use sklearn_tree_embedding,only:random_trees_embedding
   use sklearn_frozen,only:frozen_estimator
   use sklearn_iterative_impute,only:iterative_imputer
   use sklearn_impute_search,only:reset_imputer_fit,set_imputer_parameter
@@ -154,6 +156,7 @@ contains
     integer :: i
     logical::handled
     call reset_imputer_fit(model,handled);if(handled)return
+    call reset_embedding(model,handled);if(handled)return
     call reset_kernel_feature(model,handled);if(handled)return
     call reset_manifold_fit(model,handled);if(handled)return
     call reset_kmeans_fit(model,handled);if(handled)return
@@ -388,6 +391,7 @@ contains
       end select
     end if
     call set_imputer_parameter(model,name,value,done);if(done)return
+    call set_embedding_parameter(model,name,value,done);if(done)return
     call set_kernel_feature_parameter(model,name,value,done);if(done)return
     call set_kmeans_parameter(model,name,value,done);if(done)return
     call set_mixture_parameter(model,name,value,done);if(done)return
@@ -1740,6 +1744,8 @@ contains
       call require(.not.present(sample_weight),'OPTICS fit does not accept sample_weight')
       call model%fit(x);return
     type is(dbscan)
+      call model%fit(x,sample_weight);return
+    type is(random_trees_embedding)
       call model%fit(x,sample_weight);return
     type is(kernel_density)
       call model%fit(x,sample_weight);return

@@ -27909,3 +27909,37 @@ queries; the existing OneHotEncoder rejection is retained and tested.
 
 Generic composition/search integration for this estimator and universal
 invalid-call state/validation parity remain separate translation gaps.
+
+
+### RandomTreesEmbedding composition and search (2026-12-17)
+
+RandomTreesEmbedding is now supported in Pipeline, FeatureUnion and
+ColumnTransformer for their existing dense/CSR input interfaces. A new
+public `sparse_output` configuration field defaults to true and controls
+the embedding block returned by composition. Explicit direct methods retain
+their typed outputs: `transform`/`fit_transform` return dense arrays and
+`transform_csr`/`fit_transform_csr` return CSR. Parent unions and columns
+apply their existing stacking and sparse-threshold rules. Embedding feature
+names flow through the parent naming/prefix rules.
+
+Pipeline final embeddings accept native `sample_weight`, corresponding to
+Source's named final-step fit parameter. In predictor pipelines, fit weights
+retain their existing final-predictor routing; this does not add arbitrary
+intermediate-step metadata routing. Bare embedding search fitting also
+accepts sample weights. Target-free embedding searches require an estimator
+scorer callback because sklearn RandomTreesEmbedding has no default score.
+Classifier pipelines can use ordinary named scorers.
+
+Typed parameters support n_estimators, max_depth, max_leaf_nodes,
+min_samples_leaf, min_samples_split, min_weight_fraction_leaf,
+min_impurity_decrease, random_state, warm_start and sparse_output, including
+nested Pipeline/FeatureUnion/ColumnTransformer names. `param()` maps None
+depth to the existing -1 sentinel and None leaf budgets to zero. Fractional
+sample controls retain their typed setters across cloning. Clone/reset drops
+learned trees, seeds, targets, encoder, offsets, importances and metadata,
+while preserving constructor controls even for fitted warm-start prototypes.
+
+Generic search remains dense-input and composition retains its existing
+storage limits. Generic borrowed-stream propagation, global random_state=None,
+parallel n_jobs, verbose controls, complete feature-name/dataframe behavior
+and universal failed-call state/validation parity remain outside this addition.

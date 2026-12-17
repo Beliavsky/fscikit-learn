@@ -18,7 +18,7 @@ module sklearn_tree_embedding
     integer :: n_estimators=100,max_depth=5,min_samples_split=2,min_samples_leaf=1,random_state=0
     integer :: max_leaf_nodes=0
     real(dp) :: min_impurity_decrease=0,min_weight_fraction_leaf=0
-    logical :: warm_start=.false.
+    logical :: warm_start=.false.,sparse_output=.true.
     integer :: n_features_in_=0,n_features_out_=0,n_estimators_=0,n_samples_fit_=0,n_added_=0,n_outputs_=1
     type(extra_tree_regressor), allocatable :: estimators_(:)
     type(one_hot_encoder) :: one_hot_encoder_

@@ -6272,3 +6272,7 @@ BSD license. The optional method-stream adapter is an MIT contribution.
 RandomTreesEmbedding CSR/CSC input routing follows sklearn 1.6.1
 ensemble/_forest.py and tree/_classes.py under retained BSD terms.
 Owned-storage adapters and compressed path assembly are MIT contributions.
+
+RandomTreesEmbedding composition, clone and typed search contracts follow
+sklearn 1.6.1 ensemble/_forest.py, pipeline.py, compose/_column_transformer.py
+and model_selection/_search.py (retained BSD terms). Typed adapters are MIT.

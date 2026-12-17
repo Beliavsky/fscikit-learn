@@ -1,6 +1,7 @@
 ! Sequential Pipeline contracts: sklearn 1.6.1 pipeline.py (BSD-3-Clause).
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
+  use sklearn_embedding_composition,only:embedding_supported,embedding_fit_map
   use sklearn_linear_model,only:regressor_prediction_rank
   use sklearn_tree,only:decision_tree_regressor
   use sklearn_imputer_estimators,only:regressor_predict_distribution
@@ -1594,6 +1595,13 @@ contains
               cycle
             end if
           end select
+        end if
+        if(i==n.and.embedding_supported(step%model))then
+          discard=embedding_fit_map(step%model,work,names,transform_final,weights)
+          if(transform_final)then
+            call move_composition(discard,work);step%output_width_=work%n_cols()
+          end if
+          cycle
         end if
         if(i==n.and.manifold_fit_supported(step%model))then
           discard=fit_manifold_storage(step%model,work,transform_final,weights)

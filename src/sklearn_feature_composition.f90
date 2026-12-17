@@ -1,6 +1,7 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
+  use sklearn_embedding_composition,only:embedding_supported,embedding_fit_map,embedding_map,embedding_names,reset_embedding
   use sklearn_cluster,only:feature_agglomeration
   use sklearn_density,only:kernel_density
   use sklearn_knn_search,only:reset_knn_fit
@@ -226,6 +227,7 @@ contains
     call reset_radius_fit(model,handled);if(handled)return
     call reset_knn_fit(model,handled);if(handled)return
     call reset_imputer_fit(model,handled);if(handled)return
+    call reset_embedding(model,handled);if(handled)return
     call reset_kernel_feature(model,handled);if(handled)return
     call reset_kmeans_fit(model,handled);if(handled)return
     call reset_transductive_fit(model,handled);if(handled)return
@@ -460,6 +462,9 @@ contains
     type(feature_string),optional,intent(in)::names(:)
     type(composition_matrix)::input
     call require(.not.iterative_supported(model),'IterativeImputer requires dense input')
+    if(embedding_supported(model))then
+      input%sparse=x;input=embedding_fit_map(model,input,names,.false.);return
+    end if
     if(kernel_feature_supported(model))then
       input%sparse=x;call kernel_feature_fit(model,input,names);return
     end if
@@ -514,6 +519,9 @@ contains
     type(csr_matrix),intent(in)::x
     type(composition_matrix)::z,input
     call require(.not.iterative_supported(model),'IterativeImputer requires dense input')
+    if(embedding_supported(model))then
+      input%sparse=x;z=embedding_map(model,input);return
+    end if
     if(kernel_feature_supported(model))then
       input%sparse=x;z=kernel_feature_map(model,input);return
     end if
@@ -571,6 +579,9 @@ contains
     class(*),intent(in)::model
     real(dp),intent(in)::x(:,:)
     type(composition_matrix)::z,input
+    if(embedding_supported(model))then
+      input%dense=x;z=embedding_map(model,input);return
+    end if
     select type(model)
     type is(function_transformer)
       if(associated(model%func_dense_to_csr))then
@@ -596,6 +607,9 @@ contains
     if(iterative_supported(model))then
       input%dense=x;z=fit_iterative_map(model,input,names,.true.);return
     end if
+    if(embedding_supported(model))then
+      input%dense=x;z=embedding_fit_map(model,input,names,.true.);return
+    end if
     select type(model)
     type is(feature_union)
       z=model%fit_transform_mixed(x,names)
@@ -615,6 +629,9 @@ contains
     type(feature_string),optional,intent(in)::names(:)
     type(composition_matrix)::z,input
     call require(.not.iterative_supported(model),'IterativeImputer requires dense input')
+    if(embedding_supported(model))then
+      input%sparse=x;z=embedding_fit_map(model,input,names,.true.);return
+    end if
     if(kernel_feature_supported(model))then
       input%sparse=x;z=kernel_feature_fit_map(model,input,names);return
     end if
@@ -909,6 +926,9 @@ contains
     if(iterative_supported(model))then
       ok=.true.;return
     end if
+    if(embedding_supported(model))then
+      ok=.true.;return
+    end if
     if(kernel_feature_supported(model))then
       ok=.true.;return
     end if
@@ -997,6 +1017,9 @@ contains
         discard=fit_iterative_map(model,input,names,.false.)
       end block
       return
+    end if
+    if(embedding_supported(model))then
+      input%dense=x;input=embedding_fit_map(model,input,names,.false.);return
     end if
     if(kernel_feature_supported(model))then
       input%dense=x;call kernel_feature_fit(model,input,names);return
@@ -1088,6 +1111,9 @@ contains
     if(iterative_supported(model))then
       input%dense=x;output=fit_iterative_map(model,input,names,.true.);z=output%dense;return
     end if
+    if(embedding_supported(model))then
+      input%dense=x;output=embedding_fit_map(model,input,names,.true.);z=output%to_dense();return
+    end if
     if(kernel_feature_supported(model))then
       input%dense=x;output=kernel_feature_fit_map(model,input,names);z=output%dense;return
     end if
@@ -1140,6 +1166,9 @@ contains
     type(composition_matrix)::input,output
     if(iterative_supported(model))then
       z=map_iterative_readonly(model,x);return
+    end if
+    if(embedding_supported(model))then
+      input%dense=x;output=embedding_map(model,input);z=output%to_dense();return
     end if
     if(kernel_feature_supported(model))then
       input%dense=x;output=kernel_feature_map(model,input);z=output%dense;return
@@ -1239,6 +1268,9 @@ contains
     character(:), allocatable :: prefix
     if(iterative_supported(model))then
       names=iterative_feature_names(model,input);return
+    end if
+    if(embedding_supported(model))then
+      names=embedding_names(model,input);return
     end if
     if(kernel_feature_supported(model))then
       names=kernel_feature_names(model,input);return
