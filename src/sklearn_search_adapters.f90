@@ -1,5 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_isolation_bridge,only:isolation_leaf,outlier_supported,fit_isolation_storage,isolation_response,reset_isolation,set_isolation_parameter
   use sklearn_embedding_composition,only:reset_embedding,set_embedding_parameter
   use sklearn_tree_embedding,only:random_trees_embedding
   use sklearn_frozen,only:frozen_estimator
@@ -156,6 +157,7 @@ contains
     integer :: i
     logical::handled
     call reset_imputer_fit(model,handled);if(handled)return
+    call reset_isolation(model,handled);if(handled)return
     call reset_embedding(model,handled);if(handled)return
     call reset_kernel_feature(model,handled);if(handled)return
     call reset_manifold_fit(model,handled);if(handled)return
@@ -391,6 +393,7 @@ contains
       end select
     end if
     call set_imputer_parameter(model,name,value,done);if(done)return
+    call set_isolation_parameter(model,name,value,done);if(done)return
     call set_embedding_parameter(model,name,value,done);if(done)return
     call set_kernel_feature_parameter(model,name,value,done);if(done)return
     call set_kmeans_parameter(model,name,value,done);if(done)return
@@ -1698,6 +1701,13 @@ contains
     if(kmeans_supported(model))then
       call fit_kmeans_model(model,x,sample_weight);return
     end if
+    if(isolation_leaf(model))then
+      block
+        type(composition_matrix)::input
+        input%dense=x;call fit_isolation_storage(model,input,sample_weight)
+      end block
+      return
+    end if
     select type(model)
     type is(frozen_estimator)
       call model%fit();return
@@ -1816,6 +1826,13 @@ contains
     class(*), intent(in) :: model
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
+    if(isolation_leaf(model))then
+      block
+        type(composition_matrix)::input
+        input%dense=x;y=isolation_response(model,input,'predict')
+      end block
+      return
+    end if
     if(kmeans_supported(model))then
       y=real(predict_kmeans_model(model,x),dp);return
     end if
@@ -1841,6 +1858,13 @@ contains
     class(*), intent(in) :: model
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
+    if(isolation_leaf(model))then
+      block
+        type(composition_matrix)::input
+        input%dense=x;y=int(isolation_response(model,input,'predict'))
+      end block
+      return
+    end if
     if(kmeans_supported(model))then
       y=predict_kmeans_model(model,x);return
     end if
@@ -1881,6 +1905,13 @@ contains
     class(*), intent(in) :: model
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:,:)
+    if(isolation_leaf(model))then
+      block
+        type(composition_matrix)::input
+        input%dense=x;y=reshape(isolation_response(model,input,'decision_function'),[size(x,1),1])
+      end block
+      return
+    end if
     select type(model)
     type is(bagging_classifier);y=model%decision_function(x)
     class is(rfe);y=model%decision_function(x)
@@ -1906,6 +1937,9 @@ contains
   end function
   recursive logical function has_decision(model) result(available)
     class(*), intent(in) :: model
+    if(isolation_leaf(model))then
+      available=.true.;return
+    end if
     select type(model)
     type is(bagging_classifier);available=bagging_has_decision(model)
     class is(rfe);available=recursive_method(model,'decision_function')
@@ -1958,6 +1992,7 @@ contains
     integer::positive
     character(8)::method,average
     type(composition_matrix)::input
+    call require(scoring/='auto'.or..not.outlier_supported(model),'IsolationForest has no default score')
     value=0
     if(scoring=='auto'.and.kmeans_supported(model))then
       value=score_kmeans_model(model,x,sample_weight);return
@@ -2019,6 +2054,15 @@ contains
       observed=yi
     else
       observed=integral_target(yr)
+    end if
+    if(outlier_supported(model).and.any(scoring==[character(24)::'roc_auc','average_precision']))then
+      response=search_decisions(model,x)
+      if(scoring=='roc_auc')then
+        value=roc_auc_score(observed,response(:,1),sample_weight=sample_weight)
+      else
+        value=average_precision_score(observed,response(:,1),sample_weight=sample_weight)
+      end if
+      return
     end if
     select case(scoring)
     case('neg_log_loss','roc_auc','average_precision','neg_brier_score','roc_auc_ovo', &

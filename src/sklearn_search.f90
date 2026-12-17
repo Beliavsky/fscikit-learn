@@ -2,6 +2,8 @@
 ! model_selection/_search.py, _validation.py and _split.py (BSD-3-Clause).
 ! Native typed interfaces are original MIT contributions.
 module sklearn_search
+  use sklearn_metrics,only:roc_auc_score,average_precision_score
+  use sklearn_isolation_bridge,only:outlier_supported
   use sklearn_compose,only:transformed_target_regressor
   use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_iterative_impute,only:iterative_imputer
@@ -864,7 +866,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:,:)
     call require(.not.self%matrix_target_,'matrix search confidence output requires matrix_response')
-    call fitted_for_prediction(self);call require(self%classifier_,'search decision_function requires a classifier')
+    call fitted_for_prediction(self);call require(self%classifier_.or.outlier_supported(self%best_estimator_),'search estimator has no decision_function')
     y=search_decisions(self%best_estimator_,x)
   end function
   real(dp) function score_real(self,x,y) result(value)
@@ -1228,6 +1230,14 @@ contains
       observed=yi
     else
       observed=integral_labels(yr)
+    end if
+    if(outlier_supported(model).and.any(scoring==[character(24)::'roc_auc','average_precision']))then
+      if(scoring=='roc_auc')then
+        value=roc_auc_score(observed,response%values(:,1))
+      else
+        value=average_precision_score(observed,response%values(:,1))
+      end if
+      return
     end if
     if(is_matrix_response_scorer(scoring))then
       call require(search_classifier(model),'probability/decision scorer requires a classifier')

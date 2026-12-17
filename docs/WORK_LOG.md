@@ -29981,3 +29981,14 @@ appended only.
   MIT licensing and sklearn BSD attribution retained. No new estimator name.
   Composition/search, global None, universal failed-call parity and full
   sklearn functionality remain outstanding.
+
+
+### 2026-12-17: IsolationForest outlier composition and model selection
+
+Added a typed IsolationForest bridge for dense/CSR fitting and responses, recursive pipeline outlier capabilities, nested pipeline fit/fit_predict, clone/reset, seven typed parameter setters, and search adapters. Prediction labels remain available without treating the estimator as a classifier. No default score, predict_proba, or transform is advertised. ROC AUC and average precision use decision_function directly; callback and accuracy scoring are also covered. Fit targets are accepted and ignored where the native API accepts them. Root MIT licensing and sklearn BSD notices are retained.
+
+The first checked consumer exposed an absent decision-response capability in the shared cached scorer path. Preserved failed_cache_v1.log and failed_cache_v1_package.json, added outlier support in metric scorer response preparation and cached named scoring, then rebuilt in the same owned workspace. Added the mutable-search regression suite. No corpus reduction, tolerance relaxation, tree-building, or sampling changes. The final audit reconstructs the six pre-addition adapter modules against b7c56c05 and verifies all other numerical source remains unchanged.
+
+Validation: nine bounds/FPE checked native suites passed. New actual sklearn 1.6.1 oracle: 768 configurations, including 192 eight-candidate/three-fold searches, 8,064 field groups, zero failures. Predictions, scores, decisions, labels, capability flags, fitted metadata, and prototype tree counts were exact; maximum CV score error 3.3306690738754696e-16. Source-only preflight also passed all 768 configurations. Retained storage: 840 workflows, 5,040 fits, 424,032 groups; retained streams: 144 workflows, 864 fits, 67,968 groups; both passed. Three native/source absent-method checks passed (score with/without y and predict_proba). Reference NumPy 2.2.6, SciPy 1.15.3, qualified sklearn tree runtime FEATURE_THRESHOLD=0; source/binary/input hashes retained in validation/results/isolation_composition/report.json and individual evidence reports. This is qualified reference coverage, not a universal bitwise parity claim.
+
+After frozen-input verification, removed the owned compiler workspace (409 files, 90,722,452 logical bytes), twelve hash-verified executables (417,266,164 bytes), and six owned loose inputs/outputs (433,351 bytes): 508,421,967 bytes total. Reports/logs remain. No scratch files were touched. Remaining scope includes generic borrowed streams/global None in pipeline/search parameters, n_jobs/verbose, frozen-outlier wrappers, and dataframe semantics.

@@ -27971,3 +27971,36 @@ no-growth behavior and borrowed-stream lifetimes retain their existing
 contracts. Existing cached-sample/empty-root adaptations and invalid-call
 restrictions remain identified separately. Generic composition/search,
 global None and universal failed-call validation/state parity remain gaps.
+
+
+### IsolationForest pipeline and model-selection adapters (2026-12-17)
+
+IsolationForest is now supported as an outlier tail in dense/CSR Pipeline
+fits, nested pipelines and fit_predict, with final-step sample weights and
+ignored fitting targets. Predict, score_samples and decision_function
+propagate through the fitted feature transformations. Native Pipeline
+`predict` returns numeric labels and `predict_class` returns integer labels;
+outlier decision responses use the existing native (n_samples, 1) response
+layout. Read-only and mutable pipeline response paths share these contracts.
+
+An internal outlier marker preserves the distinction from classifiers.
+These models expose no default score, class probabilities or transform;
+capability queries and explicit default-score/probability calls retain that
+absence. Generic search can use estimator scorer callbacks, named accuracy,
+ROC AUC and average precision. Outlier response scoring selects decision
+values without classifier classes, probability columns or positive-label
+sign flipping. Pipeline CV retains its processed-response caching so mutable
+upstream transformations follow the existing scorer reuse rules.
+
+Typed parameters support n_estimators, max_samples (integer, fraction or
+'auto'), max_features (integer or fraction), contamination (number or
+'auto'), bootstrap, warm_start and random_state, including nested step
+names. Integer/fraction choices reset the alternative native control arm.
+Clone/reset removes fitted trees, sampled features/rows and fit metadata,
+while preserving constructor settings and warm-start configuration.
+
+Generic search remains dense-input, while pipeline fitting/querying retains
+its dense/CSR interfaces. Frozen outlier delegation, generic borrowed streams,
+global random_state=None, n_jobs/verbose controls, full dataframe/feature-name
+behavior and universal failed-call state/validation parity remain gaps.
+Existing direct IsolationForest numerical/storage qualifications are retained.

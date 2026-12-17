@@ -6280,3 +6280,7 @@ and model_selection/_search.py (retained BSD terms). Typed adapters are MIT.
 IsolationForest CSR/CSC fitting and CSC queries follow sklearn 1.6.1
 ensemble/_iforest.py, ensemble/_bagging.py and tree/_splitter.pyx under
 retained BSD terms. Owned sparse adapters are MIT contributions.
+
+IsolationForest pipeline/search, outlier response and constructor clone contracts
+follow sklearn 1.6.1 ensemble/_iforest.py, pipeline.py, base.py, metrics/_scorer.py
+and model_selection/_search.py under retained BSD terms. Typed adapters are MIT.

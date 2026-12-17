@@ -1,6 +1,7 @@
 ! Sequential Pipeline contracts: sklearn 1.6.1 pipeline.py (BSD-3-Clause).
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
+  use sklearn_isolation_bridge,only:isolation_leaf,outlier_supported,fit_isolation_storage,isolation_response
   use sklearn_embedding_composition,only:embedding_supported,embedding_fit_map
   use sklearn_linear_model,only:regressor_prediction_rank
   use sklearn_tree,only:decision_tree_regressor
@@ -812,6 +813,9 @@ contains
     if(kmeans_supported(model))then
       values=real(labels_kmeans_storage(model,x),dp);return
     end if
+    if(isolation_leaf(model))then
+      values=isolation_response(model,x,'predict');return
+    end if
     select type(model)
     type is(affinity_propagation)
       if(allocated(x%dense))then;values=real(model%predict(x%dense),dp)
@@ -862,6 +866,9 @@ contains
     if(kmeans_supported(model))then
       call require(method=='predict','clustering estimator has no requested response')
       response%values=reshape(real(labels_kmeans_storage(model,x),dp),[x%n_rows(),1]);response%vector_response=.true.;return
+    end if
+    if(isolation_leaf(model))then
+      response%values=reshape(isolation_response(model,x,method),[x%n_rows(),1]);response%vector_response=.true.;return
     end if
     select type(model)
     type is(affinity_propagation)
@@ -978,6 +985,7 @@ contains
     type(matrix_prediction)::response
     integer,allocatable::target(:),predicted(:)
     integer::n
+    call require(.not.outlier_supported(self),'IsolationForest pipeline has no default score')
     if(unsupervised_score_supported(self))then
       value=self%bridge_weighted_score_storage(x,sample_weight);return
     end if
@@ -1023,6 +1031,7 @@ contains
     type(matrix_prediction)::response
     integer,allocatable::observed(:,:)
     integer::n
+    call require(.not.outlier_supported(self),'IsolationForest pipeline has no default score')
     if(unsupervised_score_supported(self))then
       value=self%bridge_weighted_score_storage(x,sample_weight);return
     end if
@@ -1595,6 +1604,9 @@ contains
               cycle
             end if
           end select
+        end if
+        if(i==n.and.isolation_leaf(step%model))then
+          call fit_isolation_storage(step%model,work,weights,training_labels);cycle
         end if
         if(i==n.and.embedding_supported(step%model))then
           discard=embedding_fit_map(step%model,work,names,transform_final,weights)
@@ -2549,6 +2561,8 @@ contains
     ok=.false.;if(.not.allocated(self%steps)) return
     n=size(self%steps);if(n==0) return
     select case(name)
+    case('outlier')
+      if(self%steps(n)%action=='model'.and.allocated(self%steps(n)%model))ok=outlier_supported(self%steps(n)%model)
     case('fit');ok=.true.
     case('fit_regression');ok=estimator_kind(self)==2
     case('fit_classification','fit_classification_matrix');ok=estimator_kind(self)==1
@@ -2565,7 +2579,7 @@ contains
         select type(model=>self%steps(n)%model)
         type is(pipeline);ok=model%bridge_supports('fit_predict')
         type is(birch);ok=.true.
-        class default;ok=mixture_supported(model).or.kmeans_supported(model).or.transductive_supported(model)
+        class default;ok=mixture_supported(model).or.kmeans_supported(model).or.transductive_supported(model).or.isolation_leaf(model)
         end select
       end if
     case('predict');ok=estimator_kind(self)>0.or.self%bridge_supports('component_predict')
@@ -2589,6 +2603,9 @@ contains
       type is(bayesian_gaussian_mixture);ok=name=='predict_proba'
       type is(kneighbors_classifier);ok=name=='predict_proba'
       class default
+        if(isolation_leaf(model))then
+          ok=name=='decision_function';return
+        end if
         ok=matrix_classifier_method(model,name)
       end select
     end select
@@ -2837,6 +2854,7 @@ contains
     type(matrix_prediction)::response
     integer,allocatable::target(:),predicted(:)
     integer::n
+    call require(.not.outlier_supported(self),'IsolationForest pipeline has no default score')
     if(unsupervised_score_supported(self))then
       value=score_unsupervised_storage_mutable(self,x,sample_weight);return
     end if
@@ -2887,6 +2905,7 @@ contains
     type(matrix_prediction)::response
     integer,allocatable::observed(:,:)
     integer::n
+    call require(.not.outlier_supported(self),'IsolationForest pipeline has no default score')
     if(unsupervised_score_supported(self))then
       value=score_unsupervised_storage_mutable(self,x,sample_weight);return
     end if
@@ -3266,6 +3285,9 @@ contains
     class(*),intent(inout)::model
     type(composition_matrix),intent(in)::x
     real(dp),allocatable::values(:)
+    if(isolation_leaf(model))then
+      values=isolation_response(model,x,'predict');return
+    end if
     select type(model)
     type is(pipeline);values=predict_storage_core_mutable(model,x)
     type is(transformed_target_regressor)
@@ -3289,6 +3311,9 @@ contains
     type(composition_matrix),intent(in)::x
     character(*),intent(in)::method
     type(matrix_prediction)::response
+    if(isolation_leaf(model))then
+      response%values=reshape(isolation_response(model,x,method),[x%n_rows(),1]);response%vector_response=.true.;return
+    end if
     select type(model)
     type is(pipeline);response=response_storage_core_mutable(model,x,method)
     type is(frozen_estimator);response=model%bridge_response_mutable(x,method)

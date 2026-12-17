@@ -1,6 +1,7 @@
 ! make_scorer / _get_response_values: sklearn 1.6.1 (BSD-3-Clause).
 ! Typed callbacks and owned parameter storage are original MIT integration.
 module sklearn_metric_scorers
+ use sklearn_isolation_bridge,only:outlier_supported
  use sklearn_transformer_protocol,only:dense_transformer
  use sklearn_common,only:dp,require,label_index
  use sklearn_parameter_space,only:parameter_set,parameter_value
@@ -87,6 +88,9 @@ contains
    ok=.true.;return
   end if
   if(method/='predict_proba'.and.method/='decision_function')return
+  if(outlier_supported(model))then
+   ok=method=='decision_function';return
+  end if
   select type(model)
   type is(pipeline)
    if(allocated(model%steps))then
@@ -148,7 +152,11 @@ contains
   call require(self%configured(),'metric scorer is not configured')
   method=self%selected_method(model)
   classifier=matrix_model_classifier(model).or.search_classifier(model)
-  if(.not.classifier)call require(method=='predict','regressor scorer response_method must be predict')
+  if(outlier_supported(model))then
+   call require(method=='predict'.or.method=='decision_function','outlier scorer requires predict or decision_function')
+  else if(.not.classifier)then
+   call require(method=='predict','regressor scorer response_method must be predict')
+  end if
   if(present(raw_response))then
    response=raw_response
   else if(matrix_registry(model))then
