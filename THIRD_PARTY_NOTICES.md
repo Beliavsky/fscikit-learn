@@ -6314,3 +6314,10 @@ Frozen outlier state/response adapters follow scikit-learn 1.6.1
 estimator contracts. The sklearn BSD-3-Clause notice is retained in
 LICENSES/scikit-learn-COPYING. Typed live-reference, fitted-state and storage
 adapters are MIT contributions.
+
+Covariance composition, constructor and clone adapters follow scikit-learn
+1.6.1 `covariance/_empirical_covariance.py`, `_shrunk_covariance.py`,
+`_graph_lasso.py`, `_robust_covariance.py`, `base.py`, `pipeline.py`,
+`frozen/_frozen.py` and `model_selection/_search.py`. The upstream
+BSD-3-Clause notice remains in LICENSES/scikit-learn-COPYING. Typed Fortran
+storage, fitted-state, reset and parameter adapters are MIT contributions.

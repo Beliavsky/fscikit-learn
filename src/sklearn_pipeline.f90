@@ -1,6 +1,7 @@
 ! Sequential Pipeline contracts: sklearn 1.6.1 pipeline.py (BSD-3-Clause).
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
+  use sklearn_covariance_bridge
   use sklearn_outlier_bridge,only:outlier_leaf,outlier_method_supported,outlier_response_mutable,outlier_supported,outlier_score_supported,fit_outlier_storage,outlier_response
   use sklearn_embedding_composition,only:embedding_supported,embedding_fit_map
   use sklearn_linear_model,only:regressor_prediction_rank
@@ -1324,7 +1325,7 @@ contains
   end function
   recursive logical function final_fit_supported(model)result(ok)
     class(*),intent(in)::model
-    ok=transform_supported(model).or.estimator_kind(model)>0.or.component_predictor_supported(model).or.transductive_supported(model).or.manifold_fit_supported(model).or.outlier_leaf(model)
+    ok=transform_supported(model).or.estimator_kind(model)>0.or.component_predictor_supported(model).or.transductive_supported(model).or.manifold_fit_supported(model).or.outlier_leaf(model).or.covariance_leaf(model)
     select type(model)
     type is(kernel_density);ok=.true.
     type is(pipeline);ok=model%bridge_supports('fit')
@@ -1612,6 +1613,9 @@ contains
               cycle
             end if
           end select
+        end if
+        if(i==n.and.covariance_leaf(step%model))then
+          call fit_covariance_storage(step%model,work,weights);cycle
         end if
         if(i==n.and.outlier_leaf(step%model))then
           call fit_outlier_storage(step%model,work,weights,training_labels);cycle

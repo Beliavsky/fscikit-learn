@@ -1,6 +1,7 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_covariance_bridge
   use sklearn_outlier_bridge,only:outlier_leaf,outlier_supported,outlier_score_supported,outlier_method_supported, &
     outlier_response,outlier_response_mutable,outlier_fitted,outlier_features
   use sklearn_linear_model,only:ransac_regressor,regressor_prediction_rank
@@ -636,6 +637,9 @@ contains
   recursive logical function frozen_model_fitted(model) result(ok)
     class(*), intent(in) :: model
     ok=.false.
+    if(covariance_leaf(model))then
+      ok=covariance_fitted(model);return
+    end if
     if(outlier_leaf(model))then
       ok=outlier_fitted(model);return
     end if
@@ -717,6 +721,9 @@ contains
   recursive integer function frozen_model_features(model) result(n)
     class(*), intent(in) :: model
     n=0
+    if(covariance_leaf(model))then
+      n=covariance_features(model);return
+    end if
     if(outlier_leaf(model))then
       n=outlier_features(model);return
     end if

@@ -28228,3 +28228,42 @@ the target alive. That container-level wrapper-identity/rebinding difference,
 Python metadata/dataframe semantics and recoverable exceptions remain gaps.
 For readonly CSR prediction/decisions use response_matrix or the storage
 bridges; the existing dense public methods and mutable CSR generics remain.
+
+
+### Covariance estimators in pipelines and search (2026-12-17)
+
+`empirical_covariance`, `shrunk_covariance`, `ledoit_wolf`, `oas`,
+`graphical_lasso`, `graphical_lasso_cv` and `min_cov_det` can be final steps
+in dense and nested `pipeline` objects and estimators for `grid_search_cv`.
+Their default `score(X)` is the existing mean Gaussian log likelihood.
+A supplied target is ignored. Sparse final input and fit/score sample
+weights are rejected; predict, transform, score_samples and fit_predict
+are not provided. Scaling steps can produce dense final input.
+
+`clone_model` and search cloning retain constructor settings and discard
+learned location, covariance, precision, shrinkage, robust supports,
+GraphicalLasso costs and GraphicalLassoCV selected-alpha/CV results.
+`frozen_estimator` detects fitted covariance state/features and delegates
+score without refitting the borrowed target.
+
+Typed root/nested parameters: assume_centered for all seven; store_precision
+for EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS and MinCovDet;
+shrinkage for ShrunkCovariance; block_size for LedoitWolf; support_fraction
+and integer random_state for MinCovDet; alpha and covariance for
+GraphicalLasso; alphas (integer grid size or real vector), n_refinements
+and cv (integer or None) for GraphicalLassoCV; mode, tol, enet_tol,
+max_iter and eps for both graphical estimators. Parameter names match
+sklearn constructors, so inherited native fields are not extra parameters.
+GraphicalLasso covariance=None normalizes to the native empirical sentinel;
+only the string precomputed is accepted as its alternative. This does not
+set a pairwise CV tag, matching sklearn. MinCovDet support_fraction=None
+normalizes to the existing native zero sentinel; numeric zero is rejected
+by the typed parameter setter.
+
+Limits: metadata/dataframes, generic RNG objects/None routing, n_jobs,
+verbose, generic boxed custom CV splitters and recoverable exceptions are
+not added. Existing numerical solver restrictions remain. Exact ranks are
+not guaranteed for mathematically tied candidates: a retained mean-centered
+ShrunkCovariance case differs in one rank after an 8.9e-16 rounding change.
+The comparison grid uses StandardScaler(with_mean=False) to exercise
+distinct candidates; numerical kernels and ranking logic are unchanged.

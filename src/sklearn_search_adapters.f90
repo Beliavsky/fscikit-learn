@@ -1,5 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_covariance_bridge
   use sklearn_outlier_bridge,only:outlier_leaf,outlier_method_supported,outlier_supported,outlier_score_supported,fit_outlier_storage,outlier_response,reset_outlier,set_outlier_parameter
   use sklearn_embedding_composition,only:reset_embedding,set_embedding_parameter
   use sklearn_tree_embedding,only:random_trees_embedding
@@ -162,6 +163,7 @@ contains
     integer :: i
     logical::handled
     call reset_imputer_fit(model,handled);if(handled)return
+    call reset_covariance(model,handled);if(handled)return
     call reset_outlier(model,handled);if(handled)return
     call reset_embedding(model,handled);if(handled)return
     call reset_kernel_feature(model,handled);if(handled)return
@@ -398,6 +400,7 @@ contains
       end select
     end if
     call set_imputer_parameter(model,name,value,done);if(done)return
+    call set_covariance_parameter(model,name,value,done);if(done)return
     call set_outlier_parameter(model,name,value,done);if(done)return
     call set_embedding_parameter(model,name,value,done);if(done)return
     call set_kernel_feature_parameter(model,name,value,done);if(done)return
@@ -1705,6 +1708,13 @@ contains
     end if
     if(kmeans_supported(model))then
       call fit_kmeans_model(model,x,sample_weight);return
+    end if
+    if(covariance_leaf(model))then
+      block
+        type(composition_matrix)::input
+        input%dense=x;call fit_covariance_storage(model,input,sample_weight)
+      end block
+      return
     end if
     if(outlier_leaf(model))then
       block

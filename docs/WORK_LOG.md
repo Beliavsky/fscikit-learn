@@ -30064,3 +30064,40 @@ The retained supervised score corpus then exposed an older driver/reference mism
 Final validation: nine bounds/FPE checked native suites passed. Frozen-outlier oracle: 380 configurations, 248 successful workflows and 132 expected direct-Frozen-search rejections; 11,640 field groups. There are 220 attempted CV cases, of which 88 pipeline-wrapped searches succeed and 132 direct searches reproduce the Source bug. Labels/predictions, aliases, capability/feature flags, ranks and signed default scores were exact. State/CV errors at most 1.4210854715202004e-14; score_samples at most 5.329070518200751e-15; decisions at most 6.217248937900877e-15. Source preflight passed the same corpus. Retained LOF composition: 610 configurations, 230 searches and 7,368 groups passed. All 27 Source/native guards passed, including unfitted targets for every family, suppressed fit_predict/default/classes/training queries, storage errors, pairwise-CV mismatch, missing ROC response and live unfitted replacement. Retained supervised score oracle: 352 cases including eight expected one-dimensional-target rejections, max finite error 8.881784197001252e-16. Source sklearn 1.6.1, NumPy 2.2.6, SciPy 1.15.3; IsolationForest uses the existing qualified local tree runtime FEATURE_THRESHOLD=0. Audit against f4951346 reconstructs prior frozen dispatch after removing outlier hooks, limits pipeline changes to fitted/feature guards, and proves numerical kernels unchanged. Evidence remains in validation/results/frozen_outliers/report.json and siblings.
 
 Final cleanup removed 458 compiler files (105,660,752 logical bytes), twelve executables (603,160,744 bytes) and owned loose validation inputs/outputs (1,584,104 bytes). The prior checked build cleanup removed another 458 compiler files (105,658,382 bytes), twelve executables (603,159,172 bytes) and 649,505 loose bytes. Combined: 1,419,872,659 bytes. Reports/logs and failed-run evidence remain; scratch files untouched. API.md documents that native clone() aliases its wrapper, while independent owned wrapper values preserve the borrowed target but do not share estimator-pointer rebinding. Readonly CSR prediction/decisions use response_matrix/storage bridges. Container-level wrapper identity/rebinding, Python metadata/dataframe semantics and recoverable exceptions remain gaps; this does not claim universal wrapper parity.
+
+
+2026-12-17: Covariance composition and default-score search
+Baseline 740c3c1b. Added sklearn_covariance_bridge and hooks in pipeline,
+feature composition, search adapters and FrozenEstimator for the seven
+non-outlier covariance estimators. Native dense fitting/log-likelihood
+kernels remain byte-identical to the baseline. Constructor copies discard
+learned covariance, robust support and graphical CV state. Typed setters
+follow sklearn constructor parameter names; None normalizes only the
+documented fraction/covariance/CV sentinels. No prediction/transform/sample
+response or pairwise GraphicalLasso CV tag is added.
+
+Three fresh fpm consumers built with gfortran 15.2 and checked/trapping
+flags. All seven native suites passed on the final build, including
+GraphicalLassoCV integer/vector alpha grids and selected-alpha clone reset.
+The pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 comparison passed
+84 configurations, 504 outer CV fits, 84 refits and 840 fields. Best
+indices/ranks were exact; maximum continuous difference 3.552713678800501e-15.
+All 49 Source/native rejection contracts and 782 retained robust covariance
+result groups passed. Numerical source hashes and final build inputs were
+checked before cleanup. Evidence: validation/results/covariance_composition/report.json.
+
+An initial mean-centered StandardScaler/ShrunkCovariance search made both
+assume_centered candidates mathematically identical: a native 8.88e-16
+mean-score difference changed one tied rank. This remains a documented
+numerical limitation; first_tied_search_diagnostic.json and failed-case
+inputs/outputs are retained. The comparison grid uses with_mean=False
+to test distinct candidates; tolerances and ranking logic were not relaxed.
+Review also corrected integer alpha parameter-kind dispatch and cleared
+the GraphicalLassoCV inherited learned alpha during cloning. Final
+comparisons were rerun on the final checked executables.
+
+All three owned Temp workspaces (1,320 files), 27 hash-verified executables
+and final loose comparison data were removed: 973,914,321 logical bytes.
+Reports/logs and small earlier evidence remain. Scratch files were untouched.
+Root MIT license is unchanged; BSD attribution and API/coverage notes
+identify limitations. No remote push and no estimator inventory increase.

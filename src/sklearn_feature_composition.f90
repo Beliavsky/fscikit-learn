@@ -1,6 +1,7 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
+  use sklearn_covariance_bridge
   use sklearn_outlier_bridge,only:outlier_leaf,outlier_method_supported,outlier_response,reset_outlier
   use sklearn_embedding_composition,only:embedding_supported,embedding_fit_map,embedding_map,embedding_names,reset_embedding
   use sklearn_cluster,only:feature_agglomeration
@@ -140,6 +141,9 @@ contains
   recursive logical function unsupervised_score_supported(model)result(ok)
     class(*),intent(in)::model
     ok=.false.
+    if(covariance_leaf(model))then
+      ok=.true.;return
+    end if
     if(kmeans_supported(model))then
       ok=.true.;return
     end if
@@ -173,6 +177,9 @@ contains
     type(composition_matrix),intent(in)::x
     real(dp),optional,intent(in)::sample_weight(:)
     value=0
+    if(covariance_leaf(model))then
+      value=score_covariance_storage(model,x,sample_weight);return
+    end if
     call require(unsupervised_score_supported(model),'estimator has no target-free score')
     if(kmeans_supported(model))then
       value=score_kmeans_storage(model,x,sample_weight);return
@@ -234,6 +241,7 @@ contains
     call reset_radius_fit(model,handled);if(handled)return
     call reset_knn_fit(model,handled);if(handled)return
     call reset_imputer_fit(model,handled);if(handled)return
+    call reset_covariance(model,handled);if(handled)return
     call reset_outlier(model,handled);if(handled)return
     call reset_embedding(model,handled);if(handled)return
     call reset_kernel_feature(model,handled);if(handled)return
