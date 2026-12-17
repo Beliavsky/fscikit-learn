@@ -22,6 +22,7 @@ from compare_weighted_trees import certify_cart
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / 'validation/results'
+LOGISTIC_SOLVER = 'newton-cg'
 FLAGS = '-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow'
 
 
@@ -44,7 +45,7 @@ def base_model(mode, code, case=0):
     if mode == 0:
         return [DecisionTreeClassifier(max_depth=3), ExtraTreeClassifier(max_depth=3),
                 KNeighborsClassifier(n_neighbors=1 if case == 12 else 3, algorithm='brute'), GaussianNB(),
-                LogisticRegression(C=.7, tol=1.e-10, max_iter=500, solver='newton-cg'),
+                LogisticRegression(C=.7, tol=1.e-10, max_iter=500, solver=LOGISTIC_SOLVER),
                 RidgeClassifier(alpha=.7)][code]
     return [DecisionTreeRegressor(max_depth=3), ExtraTreeRegressor(max_depth=3),
             KNeighborsRegressor(n_neighbors=1 if case == 12 else 3, algorithm='brute'), LinearRegression(),
@@ -120,7 +121,7 @@ def run(executable, profile, seeds=None):
             f.write(f"{cfg['sf']} {cfg['ff']}\n")
             for a in [x, y[None], w[None], q]:
                 np.savetxt(f, a, fmt='%.17g')
-        process = subprocess.run([str(executable), str(inp), str(out)], capture_output=True, text=True)
+        process = subprocess.run([str(executable), str(inp), str(out), LOGISTIC_SOLVER], capture_output=True, text=True)
         assert process.returncode == 0, (cfg, process.stdout, process.stderr)
         rows = iter(out.read_text().splitlines())
 
@@ -314,16 +315,17 @@ def run(executable, profile, seeds=None):
         f.write('4 1 2 0 2 1 0 1 1 0 2 0 0 0\n0 0\n')
         for a in [error_x, np.array([[0, 1, 2, 2]]), np.ones((1, 4)), error_x[:2]]:
             np.savetxt(f, a, fmt='%.17g')
-    rejected = subprocess.run([str(executable), str(inp), str(out)], text=True, capture_output=True)
+    rejected = subprocess.run([str(executable), str(inp), str(out), LOGISTIC_SOLVER], text=True, capture_output=True)
     assert rejected.returncode != 0 and 'bagging OOB probability class shape mismatch' in rejected.stdout+rejected.stderr
     checks.append(dict(seed=0, mode=0, code=2, case=13, stage=0, name='OOB class-shape rejection',
                        oracle='sklearn_error', passed=True))
     source_root = Path(sklearn.__file__).parent
-    report = dict(sklearn=sklearn.__version__, profile=profile or 'checked', fixtures=cases, checks=checks,
+    report = dict(sklearn=sklearn.__version__, logistic_solver=LOGISTIC_SOLVER, profile=profile or 'checked', fixtures=cases, checks=checks,
         cart_certificates=certificates, source_warm_sample_properties=warm_properties, source_errors=source_errors,
         source_sha256={name: hashlib.sha256((source_root/name).read_bytes()).hexdigest()
             for name in ['ensemble/_bagging.py', 'ensemble/_base.py', 'utils/_random.pyx',
-                         'linear_model/_base.py', 'linear_model/_ridge.py']})
+                         'linear_model/_base.py', 'linear_model/_ridge.py',
+                         'linear_model/_logistic.py', 'linear_model/_linear_loss.py', 'utils/optimize.py']})
     (RESULTS/f'bagging_{profile or "checked"}.json').write_text(json.dumps(report, indent=2)+'\n')
     print(f'{len(checks)} bagging groups across {cases} fixtures passed; {len(certificates)} tree certificates', flush=True)
 
@@ -334,7 +336,9 @@ if __name__ == '__main__':
     parser.add_argument('--executable', type=Path)
     parser.add_argument('--results-dir', type=Path)
     parser.add_argument('--seed', type=int, action='append')
+    parser.add_argument('--logistic-solver', choices=['lbfgs','newton-cg','newton-cholesky'], default='newton-cg')
     args = parser.parse_args()
+    LOGISTIC_SOLVER = args.logistic_solver
     if args.results_dir:RESULTS = args.results_dir.resolve()
     RESULTS.mkdir(parents=True,exist_ok=True)
     run(args.executable.resolve() if args.executable else resolve(args.profile), args.profile, args.seed)

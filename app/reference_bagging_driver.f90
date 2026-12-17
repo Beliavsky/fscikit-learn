@@ -39,6 +39,9 @@ program reference_bagging_driver
     kc%n_neighbors=1; kr%n_neighbors=1
   end if
   logistic%tol=1.e-10_dp; logistic%max_iter=500; logistic%c=.7_dp
+  logistic%solver='newton-cg'
+  call get_command_argument(3,path)
+  if(len_trim(path)>0)logistic%solver=trim(path)
   rr%alpha=.7_dp; rc%alpha=.7_dp
   en%alpha=.05_dp; en%l1_ratio=.3_dp; en%tol=1.e-10_dp; en%max_iter=10000
   if(mode==0) then

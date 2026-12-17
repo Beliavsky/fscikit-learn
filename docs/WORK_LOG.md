@@ -29585,3 +29585,41 @@ Preliminary cleanup removed its own workspace (449 files / 103,367,336 bytes)
 and 11 executables (308,831,496 bytes). Canonical paths, reparse status and
 executable hashes were checked before deletion. About 854 MB of generated
 artifacts were removed across both builds; compact reports remain.
+
+
+### 2026-12-16 - Correct Bagging reference solver matching
+
+Investigated the retained LogisticRegression probability discrepancy recorded in
+81b4c99d. The native reference driver inherited the package lbfgs default while
+compare_bagging.py explicitly requested sklearn newton-cg. This was a validation
+configuration mismatch. Updated the driver to select newton-cg explicitly and
+accept an optional third solver argument. Added --logistic-solver to the Python
+oracle, forwarded the same solver to the executable, and recorded solver names
+and hashes of sklearn _logistic.py, _linear_loss.py and utils/optimize.py.
+Production numerical kernels and package solver defaults are unchanged.
+
+Removed the retained LogisticRegression exclusion and expected-failure path.
+The full oracle now passes 527 fixtures / 32,162 groups, including all previously
+excluded logistic cases, with zero tree certificates. Separate lbfgs and
+newton-cholesky profiles each pass the same 32 logistic configurations / 1,945
+groups. The original exact checks and 3e-8 relative / 3e-9 absolute response
+tolerances are unchanged. The earlier observed discrepancy is explained by the
+mismatched solvers; the earlier same-solver numerical-gap interpretation is
+superseded for this corpus. All 527 integer workflows remain byte-identical to
+the separately compiled 44b96235 Bagging module using the matched driver.
+
+Fresh checked fpm consumer: all nine native suites passed. The retained borrowed
+stream oracle again passed 264 workflows / 1,584 fits / 95,184 groups with all
+28,512 sampled RNG values exact. Existing source/body audits and frozen-input
+checks passed. Updated API notes and inserted the coverage correction while
+preserving historical bytes; this work log was appended only. No estimator name
+was added and the full translation remains incomplete.
+
+Evidence: validation/results/bagging_streams/report.json,
+retained/bagging_checked.json, retained/prior_report.json and the lbfgs and
+newton-cholesky nested reports. Status is passed with no source exclusions.
+Cleanup verified canonical owned paths, no reparse points and staged executable
+hashes. Removed the compiler workspace (460 files / 104,252,679 logical bytes),
+12 staged executables (337,215,683 bytes), and 116,547 bytes of loose inputs and
+outputs, including the nested solver-profile files. About 442 MB of generated
+artifacts were removed; compact reports remain.

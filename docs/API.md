@@ -27686,6 +27686,13 @@ remain outside this interface.
 Reproduce the checked native/actual-sklearn validation with
 `C:/Programs/Python313/python.exe validation/build_bagging_streams.py` followed by
 `C:/Programs/Python313/python.exe validation/check_bagging_streams.py`.
-The checker reports the retained LogisticRegression base-estimator source gap
-explicitly and uses a prior-commit driver to check unchanged integer responses.
-It removes owned compiler workspaces and staged executables after validation.
+The checker compares every retained fixture with matching `newton-cg` settings,
+then repeats logistic fixtures with `lbfgs` and `newton-cholesky`. A prior-commit
+driver checks unchanged integer responses.
+The validation workflow removes owned compiler workspaces and staged executables
+after validation.
+
+For the retained validation driver, an optional third command-line argument
+selects the logistic solver (default `newton-cg`).
+`validation/compare_bagging.py --logistic-solver` selects the same solver for
+both implementations. The package LogisticRegression default remains `lbfgs`.
